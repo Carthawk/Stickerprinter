@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '2.2'
+$AppVersion = '2.3'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 $DataDir    = Join-Path $env:APPDATA 'WhatnotStickerprinter'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
@@ -45,11 +45,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = '' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -392,7 +392,7 @@ $script:BuyerMissing = $false
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Whatnot Stickerprinter  v$AppVersion"
-$form.Size = New-Object System.Drawing.Size(910, 560)
+$form.Size = New-Object System.Drawing.Size(980, 620)
 $form.StartPosition = 'CenterScreen'
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
 $form.MinimumSize = New-Object System.Drawing.Size(640, 400)
@@ -614,7 +614,7 @@ if ($script:Config.Printer -and $cmbPrinter.Items.Contains($script:Config.Printe
 
 function Ask-Token {
     $t = [Microsoft.VisualBasic.Interaction]::InputBox(
-        "Plak hier je Whatnot API-sleutel.`n`nAanmaken: whatnot.com/dashboard/developer`nVink aan: Bestellingen lezen en Klanten lezen.",
+        "Plak hier je Whatnot API-sleutel.`n`nAanmaken: whatnot.com/dashboard/developer`nVink aan: Bestellingen lezen, Klanten lezen,`nen voor flashsales ook Voorraad lezen + Voorraad schrijven.",
         'Whatnot API-sleutel', '')
     $t = $t.Trim()
     if (-not $t) { return $false }
@@ -763,6 +763,625 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = [int]([Math]::Max(3, [int]$script:Config.IntervalSec) * 1000)
 $timer.add_Tick({ Poll })
 
+# ==========================================================
+#  FLASHSALES (v2.3)
+#  Prijzen tijdelijk verlagen via de Whatnot API en na afloop
+#  automatisch terugzetten. Een gestarte flashsale loopt altijd
+#  tot het einde (geen stopknop), net als in Whatnot.
+# ==========================================================
+$FlashProductsPath = Join-Path $DataDir 'flash_producten.json'
+$FlashPresetsPath  = Join-Path $DataDir 'flash_presets.json'
+$FlashLastPath     = Join-Path $DataDir 'flash_laatste.json'
+$FlashActivePath   = Join-Path $DataDir 'flash_actief.json'
+$FlashBannerPath   = Join-Path $DataDir 'flash_banner.txt'
+$FlashMinutes      = @(5, 10, 15, 20, 30, 60, 90, 120)
+$FlashMaxDiscount  = 35
+$Inv = [System.Globalization.CultureInfo]::InvariantCulture
+$Nl  = [System.Globalization.CultureInfo]::GetCultureInfo('nl-NL')
+
+$script:FlashCentsMode = $false
+$script:FlashActive = $null
+$script:FlashMinutesSel = 15
+$script:FlashNextRetry = [DateTime]::MinValue
+$script:FlashLoading = $false
+$script:FlashUiLocked = $null
+
+function Invoke-WhatnotSend($method, $path, $bodyObj) {
+    $token = Get-Token
+    if (-not $token) { throw 'GEEN_SLEUTEL' }
+    $json = $bodyObj | ConvertTo-Json -Depth 8 -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+    $resp = Invoke-WebRequest -Uri ($ApiBase + $path) -Method $method -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $bytes -UseBasicParsing -TimeoutSec 20
+    $text = [Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+    if (-not $text) { return $null }
+    return ($text | ConvertFrom-Json)
+}
+
+# ---------- Bedragen ----------
+function Amount-ToDec($s) {
+    $s = [string]$s
+    if ($script:FlashCentsMode -and $s -notmatch '\.') { return ([decimal]::Parse($s, $Inv) / 100) }
+    return [decimal]::Parse($s, $Inv)
+}
+function Dec-ToAmount([decimal]$d) {
+    if ($script:FlashCentsMode) { return [string][int][Math]::Round($d * 100) }
+    return $d.ToString('0.00', $Inv)
+}
+function Fmt-Eur([decimal]$d) { return "$Euro " + $d.ToString('0.00', $Nl) }
+function Parse-UserPrice($txt) {
+    $t = ([string]$txt) -replace [regex]::Escape($Euro), '' -replace '\s', ''
+    if (-not $t) { return $null }
+    $t = $t -replace ',', '.'
+    if (($t.ToCharArray() | Where-Object { $_ -eq '.' }).Count -gt 1) { return $null }
+    $d = [decimal]0
+    if ([decimal]::TryParse($t, [System.Globalization.NumberStyles]::Number, $Inv, [ref]$d)) { return [Math]::Round($d, 2) }
+    return $null
+}
+function Detect-CentsMode($amounts) {
+    # Whatnot geeft prijzen als tekst. Staat er een punt in (bijv. "6.99") dan zijn het euro's,
+    # anders centen (bijv. "699").
+    $list = @($amounts | Where-Object { $_ })
+    if ($list.Count -eq 0) { return $false }
+    if (@($list | Where-Object { [string]$_ -match '\.' }).Count -gt 0) { return $false }
+    $max = ($list | ForEach-Object { [decimal]::Parse([string]$_, $Inv) } | Measure-Object -Maximum).Maximum
+    return ($max -ge 100)
+}
+
+# ---------- Bestanden ----------
+function Save-JsonFile($path, $obj) {
+    $tmp = "$path.tmp"
+    ConvertTo-Json -InputObject $obj -Depth 8 | Set-Content -Path $tmp -Encoding UTF8
+    Move-Item -Path $tmp -Destination $path -Force
+}
+function Load-JsonFile($path) {
+    if (-not (Test-Path $path)) { return $null }
+    try { $raw = Get-Content $path -Raw -Encoding UTF8; if ($raw -and $raw.Trim()) { return ($raw | ConvertFrom-Json) } } catch { Write-Log "Bestand $path onleesbaar: $_" }
+    return $null
+}
+function Write-Banner($text) {
+    try { [System.IO.File]::WriteAllText($FlashBannerPath, [string]$text, (New-Object System.Text.UTF8Encoding($false))) } catch {}
+}
+
+# ---------- Tabblad ----------
+$tabFlash = New-Object System.Windows.Forms.TabPage; $tabFlash.Text = 'Flashsales'
+[void]$tabs.TabPages.Add($tabFlash)
+
+$pnlFR = New-Object System.Windows.Forms.Panel
+$pnlFR.Dock = 'Right'; $pnlFR.Width = 270; $pnlFR.Padding = New-Object System.Windows.Forms.Padding(8, 4, 4, 4)
+$pnlFL = New-Object System.Windows.Forms.Panel
+$pnlFL.Dock = 'Fill'
+
+$pnlFTop = New-Object System.Windows.Forms.Panel
+$pnlFTop.Dock = 'Top'; $pnlFTop.Height = 38
+$lblFZoek = New-Object System.Windows.Forms.Label; $lblFZoek.Text = 'Zoek:'; $lblFZoek.Location = New-Object System.Drawing.Point(4, 10); $lblFZoek.AutoSize = $true
+$txtFZoek = New-Object System.Windows.Forms.TextBox; $txtFZoek.Location = New-Object System.Drawing.Point(48, 7); $txtFZoek.Size = New-Object System.Drawing.Size(150, 26)
+$btnFLoad = New-Object System.Windows.Forms.Button; $btnFLoad.Text = 'Producten verversen'; $btnFLoad.Location = New-Object System.Drawing.Point(206, 5); $btnFLoad.Size = New-Object System.Drawing.Size(150, 28)
+$lblFPreset = New-Object System.Windows.Forms.Label; $lblFPreset.Text = 'Preset:'; $lblFPreset.Location = New-Object System.Drawing.Point(364, 10); $lblFPreset.AutoSize = $true
+$cmbFPreset = New-Object System.Windows.Forms.ComboBox; $cmbFPreset.DropDownStyle = 'DropDownList'; $cmbFPreset.Location = New-Object System.Drawing.Point(414, 7); $cmbFPreset.Size = New-Object System.Drawing.Size(160, 26)
+$lblFSet = New-Object System.Windows.Forms.Label; $lblFSet.Text = 'Set:'; $lblFSet.Location = New-Object System.Drawing.Point(4, 46); $lblFSet.AutoSize = $true
+$cmbFSet = New-Object System.Windows.Forms.ComboBox; $cmbFSet.DropDownStyle = 'DropDownList'; $cmbFSet.Location = New-Object System.Drawing.Point(48, 43); $cmbFSet.Size = New-Object System.Drawing.Size(210, 26)
+$btnFSet = New-Object System.Windows.Forms.Button; $btnFSet.Text = 'Hele set aanvinken'; $btnFSet.Location = New-Object System.Drawing.Point(266, 41); $btnFSet.Size = New-Object System.Drawing.Size(150, 28)
+$btnFSetEdit = New-Object System.Windows.Forms.Button; $btnFSetEdit.Text = 'Sets bewerken'; $btnFSetEdit.Location = New-Object System.Drawing.Point(422, 41); $btnFSetEdit.Size = New-Object System.Drawing.Size(110, 28)
+$pnlFTop.Height = 76
+$pnlFTop.Controls.AddRange(@($lblFZoek, $txtFZoek, $btnFLoad, $lblFPreset, $cmbFPreset, $lblFSet, $cmbFSet, $btnFSet, $btnFSetEdit))
+
+$pnlFBot = New-Object System.Windows.Forms.Panel
+$pnlFBot.Dock = 'Bottom'; $pnlFBot.Height = 40
+$btnFSavePreset = New-Object System.Windows.Forms.Button; $btnFSavePreset.Text = 'Opslaan als preset'; $btnFSavePreset.Location = New-Object System.Drawing.Point(4, 6); $btnFSavePreset.Size = New-Object System.Drawing.Size(140, 28)
+$btnFDelPreset = New-Object System.Windows.Forms.Button; $btnFDelPreset.Text = 'Preset verwijderen'; $btnFDelPreset.Location = New-Object System.Drawing.Point(150, 6); $btnFDelPreset.Size = New-Object System.Drawing.Size(140, 28)
+$btnFClear = New-Object System.Windows.Forms.Button; $btnFClear.Text = 'Alles leegmaken'; $btnFClear.Location = New-Object System.Drawing.Point(296, 6); $btnFClear.Size = New-Object System.Drawing.Size(120, 28)
+$pnlFBot.Controls.AddRange(@($btnFSavePreset, $btnFDelPreset, $btnFClear))
+
+$grid = New-Object System.Windows.Forms.DataGridView
+$grid.Dock = 'Fill'
+$grid.AllowUserToAddRows = $false; $grid.AllowUserToDeleteRows = $false; $grid.AllowUserToResizeRows = $false
+$grid.RowHeadersVisible = $false; $grid.SelectionMode = 'CellSelect'; $grid.MultiSelect = $false
+$grid.BackgroundColor = [System.Drawing.Color]::White
+$grid.EditMode = 'EditOnEnter'
+$colChk = New-Object System.Windows.Forms.DataGridViewCheckBoxColumn; $colChk.Name = 'Sel'; $colChk.HeaderText = ''; $colChk.Width = 30
+[void]$grid.Columns.Add($colChk)
+foreach ($c in @(@('Product', 250, $true), @('Normaal', 85, $true), @('Flash', 85, $false), @('Korting', 70, $true), @('Voorraad', 70, $true))) {
+    $col = New-Object System.Windows.Forms.DataGridViewTextBoxColumn
+    $col.Name = $c[0]; $col.Width = $c[1]; $col.ReadOnly = $c[2]; $col.SortMode = 'NotSortable'
+    $col.HeaderText = switch ($c[0]) { 'Normaal' { 'Normale prijs' } 'Flash' { 'Flashprijs' } default { $c[0] } }
+    [void]$grid.Columns.Add($col)
+}
+$grid.Columns['Product'].AutoSizeMode = 'Fill'
+$grid.Columns['Flash'].DefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+$grid.Columns['Flash'].DefaultCellStyle.ForeColor = [System.Drawing.Color]::ForestGreen
+$grid.Columns['Flash'].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(255, 252, 235)
+
+$pnlFL.Controls.Add($grid)
+$pnlFL.Controls.Add($pnlFTop)
+$pnlFL.Controls.Add($pnlFBot)
+
+# Rechterkant: aftelklok, duur, knoppen
+$lblFClock = New-Object System.Windows.Forms.Label
+$lblFClock.Dock = 'Top'; $lblFClock.Height = 92; $lblFClock.TextAlign = 'MiddleCenter'
+$lblFClock.BackColor = [System.Drawing.Color]::FromArgb(16, 16, 16); $lblFClock.ForeColor = [System.Drawing.Color]::White
+$lblFClock.Font = New-Object System.Drawing.Font('Segoe UI', 26, [System.Drawing.FontStyle]::Bold)
+$lblFInfo = New-Object System.Windows.Forms.Label
+$lblFInfo.Dock = 'Top'; $lblFInfo.Height = 26; $lblFInfo.TextAlign = 'MiddleCenter'
+$lblFInfo.BackColor = [System.Drawing.Color]::FromArgb(16, 16, 16); $lblFInfo.ForeColor = [System.Drawing.Color]::FromArgb(244, 180, 0)
+$lblFInfo.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+
+$lblFDur = New-Object System.Windows.Forms.Label; $lblFDur.Text = 'Duur (minuten):'; $lblFDur.Dock = 'Top'; $lblFDur.Height = 26; $lblFDur.TextAlign = 'BottomLeft'
+$flowDur = New-Object System.Windows.Forms.FlowLayoutPanel; $flowDur.Dock = 'Top'; $flowDur.Height = 72
+$script:DurButtons = @()
+foreach ($m in $FlashMinutes) {
+    $rb = New-Object System.Windows.Forms.RadioButton
+    $rb.Appearance = 'Button'; $rb.TextAlign = 'MiddleCenter'; $rb.Text = [string]$m; $rb.Tag = $m
+    $rb.Size = New-Object System.Drawing.Size(58, 30); $rb.Margin = New-Object System.Windows.Forms.Padding(2)
+    $rb.FlatStyle = 'Flat'
+    $rb.add_CheckedChanged({
+        param($s, $e)
+        if ($s.Checked) { $script:FlashMinutesSel = [int]$s.Tag; $s.BackColor = [System.Drawing.Color]::ForestGreen; $s.ForeColor = [System.Drawing.Color]::White; Update-FlashPanel }
+        else { $s.BackColor = [System.Drawing.SystemColors]::Control; $s.ForeColor = [System.Drawing.Color]::Black }
+    })
+    $flowDur.Controls.Add($rb)
+    $script:DurButtons += $rb
+}
+$spacer1 = New-Object System.Windows.Forms.Label; $spacer1.Dock = 'Top'; $spacer1.Height = 8
+$btnFRepeat = New-Object System.Windows.Forms.Button
+$btnFRepeat.Dock = 'Top'; $btnFRepeat.Height = 48
+$btnFRepeat.BackColor = [System.Drawing.Color]::FromArgb(255, 244, 214)
+$spacer2 = New-Object System.Windows.Forms.Label; $spacer2.Dock = 'Top'; $spacer2.Height = 6
+$btnFStart = New-Object System.Windows.Forms.Button
+$btnFStart.Dock = 'Top'; $btnFStart.Height = 40; $btnFStart.Text = 'Start flashsale'
+$btnFStart.BackColor = [System.Drawing.Color]::ForestGreen; $btnFStart.ForeColor = [System.Drawing.Color]::White
+$btnFStart.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
+$lblFNote = New-Object System.Windows.Forms.Label
+$lblFNote.Dock = 'Top'; $lblFNote.Height = 54; $lblFNote.ForeColor = [System.Drawing.Color]::DimGray
+$lblFNote.Text = "Na Start ligt alles vast: de flashsale loopt altijd tot het einde. Daarna gaan de prijzen vanzelf terug."
+# Dock=Top stapelt van onder naar boven: laatst toegevoegde staat bovenaan
+$pnlFR.Controls.AddRange(@($lblFNote, $btnFStart, $spacer2, $btnFRepeat, $spacer1, $flowDur, $lblFDur, $lblFInfo, $lblFClock))
+
+$tabFlash.Controls.Add($pnlFL)
+$tabFlash.Controls.Add($pnlFR)
+
+# ---------- Producten laden ----------
+function Fill-FlashGrid($items) {
+    $grid.Rows.Clear()
+    foreach ($p in $items) {
+        $i = $grid.Rows.Add()
+        $r = $grid.Rows[$i]
+        $r.Cells['Sel'].Value = $false
+        $r.Cells['Product'].Value = [string]$p.Title
+        $r.Cells['Normaal'].Value = Fmt-Eur (Amount-ToDec $p.Amount)
+        $r.Cells['Flash'].Value = ''
+        $r.Cells['Korting'].Value = ''
+        $r.Cells['Voorraad'].Value = [string]$p.Qty
+        $r.Tag = $p
+    }
+    Apply-FlashFilter
+    Refresh-SetCombo
+}
+function Load-FlashProducts([bool]$fromApi) {
+    if (-not $fromApi) {
+        $cache = Load-JsonFile $FlashProductsPath
+        if ($cache -and $cache.Items) {
+            $script:FlashCentsMode = [bool]$cache.CentsMode
+            Fill-FlashGrid @($cache.Items)
+            return
+        }
+    }
+    if (-not (Get-Token)) { Set-Status 'Geen API-sleutel ingesteld.' 'fout'; return }
+    if ($script:FlashLoading) { return }
+    $script:FlashLoading = $true
+    $btnFLoad.Enabled = $false
+    try {
+        $items = New-Object System.Collections.ArrayList
+        $cursor = $null; $n = 0
+        do {
+            $q = '/products?limit=50'
+            if ($cursor) { $q += '&cursor=' + [uri]::EscapeDataString($cursor) }
+            $page = Invoke-Whatnot $q
+            foreach ($prod in @($page.data)) {
+                $n++
+                Set-Status "Producten ophalen... ($n)" 'grijs'; [System.Windows.Forms.Application]::DoEvents()
+                Start-Sleep -Milliseconds 120
+                $vr = Invoke-Whatnot "/products/$($prod.id)/variants?limit=50"
+                $vars = @($vr.data)
+                foreach ($v in $vars) {
+                    if (-not $v.price -or -not $v.price.amount) { continue }
+                    $title = [string]$prod.title
+                    if ($vars.Count -gt 1 -and $v.selected_options) {
+                        $opt = (@($v.selected_options) | ForEach-Object { $_.value }) -join ' / '
+                        if ($opt) { $title += " ($opt)" }
+                    }
+                    $qty = ''
+                    if ($v.inventory -and $null -ne $v.inventory.available_quantity) { $qty = [string]$v.inventory.available_quantity }
+                    [void]$items.Add([pscustomobject]@{ ProductId = [string]$prod.id; VariantId = [string]$v.id; Title = $title; Amount = [string]$v.price.amount; Currency = [string]$v.price.currency; Qty = $qty })
+                }
+            }
+            $cursor = $page.next_cursor
+        } while ($cursor)
+        $script:FlashCentsMode = Detect-CentsMode @($items | ForEach-Object { $_.Amount })
+        $sorted = @($items | Sort-Object Title)
+        Save-JsonFile $FlashProductsPath ([pscustomobject]@{ Loaded = (Get-Date).ToString('o'); CentsMode = $script:FlashCentsMode; Items = $sorted })
+        Write-Log ("Flashsales: {0} producten geladen (centen-modus: {1})" -f $sorted.Count, $script:FlashCentsMode)
+        Fill-FlashGrid $sorted
+        Set-Status ("{0} producten geladen voor flashsales." -f $sorted.Count) 'ok'
+    } catch {
+        $code = Get-HttpCode $_
+        Write-Log "Producten laden mislukt: $_"
+        if ($code -eq 401 -or $code -eq 403) {
+            [System.Windows.Forms.MessageBox]::Show("Je API-sleutel mag de producten niet lezen (code $code).`n`nMaak in Whatnot een nieuwe sleutel met ook de rechten voor voorraad lezen EN voorraad schrijven (read:inventory en write:inventory), en plak die via 'API-sleutel wijzigen'.", 'Rechten ontbreken') | Out-Null
+        } else {
+            [System.Windows.Forms.MessageBox]::Show("Producten ophalen mislukt: $($_.Exception.Message)", 'Flashsales') | Out-Null
+        }
+        Set-Status 'Producten ophalen mislukt.' 'fout'
+    } finally {
+        $script:FlashLoading = $false
+        $btnFLoad.Enabled = $true
+    }
+}
+
+function Apply-FlashFilter {
+    $q = $txtFZoek.Text.Trim().ToLower()
+    try { $grid.EndEdit() | Out-Null; $grid.CurrentCell = $null } catch {}
+    foreach ($r in $grid.Rows) {
+        $sel = [bool]$r.Cells['Sel'].Value
+        $r.Visible = ($sel -or -not $q -or ([string]$r.Cells['Product'].Value).ToLower().Contains($q))
+    }
+}
+
+# ---------- Korting berekenen en kleuren ----------
+function Update-FlashRow($r) {
+    $p = $r.Tag
+    $normal = Amount-ToDec $p.Amount
+    $f = Parse-UserPrice $r.Cells['Flash'].Value
+    $cK = $r.Cells['Korting']; $cF = $r.Cells['Flash']
+    $cK.Style.ForeColor = [System.Drawing.Color]::DimGray; $cK.Style.Font = $null
+    $cF.Style.ForeColor = [System.Drawing.Color]::ForestGreen
+    if ($null -eq $f) {
+        $cK.Value = ''
+        if ([string]$cF.Value) { $cK.Value = 'ongeldig'; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick }
+        return
+    }
+    $cF.Value = Fmt-Eur $f
+    if ($normal -le 0) { $cK.Value = '?'; return }
+    $pct = [Math]::Round((1 - ($f / $normal)) * 100)
+    if ($f -ge $normal) {
+        $cK.Value = 'niet lager'; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick
+        $cF.Style.ForeColor = [System.Drawing.Color]::Firebrick
+    } elseif ($pct -gt $FlashMaxDiscount) {
+        $cK.Value = "! -$pct%"; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick
+        $cK.Style.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+        $cF.Style.ForeColor = [System.Drawing.Color]::Firebrick
+    } else {
+        $cK.Value = "-$pct%"
+    }
+    if (-not [bool]$r.Cells['Sel'].Value) { $r.Cells['Sel'].Value = $true }
+}
+$grid.add_CellEndEdit({ param($s, $e) if ($grid.Columns[$e.ColumnIndex].Name -eq 'Flash') { Update-FlashRow $grid.Rows[$e.RowIndex]; Update-FlashPanel } })
+$grid.add_CurrentCellDirtyStateChanged({ if ($grid.IsCurrentCellDirty -and $grid.CurrentCell -is [System.Windows.Forms.DataGridViewCheckBoxCell]) { $grid.CommitEdit('CurrentCellChange') | Out-Null } })
+$grid.add_CellValueChanged({ param($s, $e) if ($e.RowIndex -ge 0 -and $grid.Columns[$e.ColumnIndex].Name -eq 'Sel') { Update-FlashPanel } })
+$txtFZoek.add_TextChanged({ Apply-FlashFilter })
+
+function Get-SelectedFlashRows {
+    return @($grid.Rows | Where-Object { [bool]$_.Cells['Sel'].Value })
+}
+
+# ---------- Per set aanvinken ----------
+$DefaultFlashSets = 'Ascended Heroes, 30th Celebration, Delta Reign, Phantasmal Flames, Mega Evolution, Destined Rivals, Journey Together, Prismatic Evolutions, Surging Sparks, Black Bolt, White Flare'
+function Get-FlashSetNames {
+    $raw = [string]$script:Config.FlashSets
+    if (-not $raw.Trim()) { $raw = $DefaultFlashSets }
+    return @($raw -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+function Get-SetRows($name) {
+    $n = ([string]$name).ToLower()
+    return @($grid.Rows | Where-Object { ([string]$_.Tag.Title).ToLower().Contains($n) })
+}
+function Refresh-SetCombo {
+    $cmbFSet.Items.Clear()
+    [void]$cmbFSet.Items.Add('(kies een set)')
+    foreach ($nm in (Get-FlashSetNames)) {
+        $cnt = @(Get-SetRows $nm).Count
+        if ($cnt -gt 0) { [void]$cmbFSet.Items.Add(("{0}  ({1})" -f $nm, $cnt)) }
+    }
+    $cmbFSet.SelectedIndex = 0
+}
+$btnFSet.add_Click({
+    if ($cmbFSet.SelectedIndex -le 0) { [System.Windows.Forms.MessageBox]::Show('Kies eerst een set in de lijst.', 'Set') | Out-Null; return }
+    $name = ([string]$cmbFSet.SelectedItem) -replace '\s+\(\d+\)$', ''
+    $grid.EndEdit() | Out-Null
+    $rows = @(Get-SetRows $name)
+    foreach ($r in $rows) { $r.Cells['Sel'].Value = $true }
+    $txtFZoek.Text = $name
+    Apply-FlashFilter; Update-FlashPanel
+    Set-Status ("{0}: {1} product(en) aangevinkt. Vul nu per product de flashprijs in." -f $name, $rows.Count) 'ok'
+})
+$btnFSetEdit.add_Click({
+    $cur = (Get-FlashSetNames) -join ', '
+    $t = [Microsoft.VisualBasic.Interaction]::InputBox("Setnamen, gescheiden door komma's.`nEen product hoort bij een set als de setnaam in de producttitel staat.", 'Sets bewerken', $cur)
+    if (-not $t.Trim()) { return }
+    $script:Config.FlashSets = $t.Trim(); Save-Config
+    Refresh-SetCombo
+})
+
+# ---------- Presets en laatste flashsale ----------
+function Get-CurrentFlashSetup {
+    $items = @()
+    foreach ($r in (Get-SelectedFlashRows)) {
+        $f = Parse-UserPrice $r.Cells['Flash'].Value
+        $items += [pscustomobject]@{ ProductId = $r.Tag.ProductId; VariantId = $r.Tag.VariantId; Title = $r.Tag.Title; Flash = $(if ($null -ne $f) { $f.ToString('0.00', $Inv) } else { '' }) }
+    }
+    return [pscustomobject]@{ Minutes = $script:FlashMinutesSel; Items = $items }
+}
+function Apply-FlashSetup($setup) {
+    if (-not $setup) { return }
+    $grid.EndEdit() | Out-Null
+    $missing = @()
+    foreach ($r in $grid.Rows) { $r.Cells['Sel'].Value = $false; $r.Cells['Flash'].Value = ''; $r.Cells['Korting'].Value = '' }
+    foreach ($it in @($setup.Items)) {
+        $row = $null
+        foreach ($r in $grid.Rows) { if ($r.Tag.VariantId -eq [string]$it.VariantId) { $row = $r; break } }
+        if (-not $row) { $missing += [string]$it.Title; continue }
+        $row.Cells['Sel'].Value = $true
+        if ($it.Flash) { $row.Cells['Flash'].Value = Fmt-Eur ([decimal]::Parse([string]$it.Flash, $Inv)); Update-FlashRow $row }
+    }
+    $m = [int]$setup.Minutes
+    foreach ($rb in $script:DurButtons) { if ([int]$rb.Tag -eq $m) { $rb.Checked = $true } }
+    Apply-FlashFilter
+    Update-FlashPanel
+    if ($missing.Count -gt 0) {
+        [System.Windows.Forms.MessageBox]::Show("Deze producten staan niet (meer) in de lijst. Klik eventueel op 'Producten verversen':`n`n" + ($missing -join "`n"), 'Flashsales') | Out-Null
+    }
+}
+function Get-FlashPresets {
+    $p = Load-JsonFile $FlashPresetsPath
+    if (-not $p) { return @() }
+    return @($p)
+}
+function Refresh-PresetCombo {
+    $cmbFPreset.Items.Clear()
+    [void]$cmbFPreset.Items.Add('(kies een preset)')
+    foreach ($p in (Get-FlashPresets)) { [void]$cmbFPreset.Items.Add([string]$p.Name) }
+    $cmbFPreset.SelectedIndex = 0
+}
+$cmbFPreset.add_SelectionChangeCommitted({
+    if ($cmbFPreset.SelectedIndex -le 0) { return }
+    $name = [string]$cmbFPreset.SelectedItem
+    $p = Get-FlashPresets | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+    Apply-FlashSetup $p
+})
+$btnFSavePreset.add_Click({
+    $grid.EndEdit() | Out-Null
+    $setup = Get-CurrentFlashSetup
+    if (@($setup.Items).Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Vink eerst producten aan en vul de flashprijzen in.', 'Preset') | Out-Null; return }
+    $name = [Microsoft.VisualBasic.Interaction]::InputBox('Naam voor deze preset:', 'Preset opslaan', '').Trim()
+    if (-not $name) { return }
+    $list = @(Get-FlashPresets | Where-Object { $_.Name -ne $name })
+    $list += [pscustomobject]@{ Name = $name; Minutes = $setup.Minutes; Items = $setup.Items }
+    Save-JsonFile $FlashPresetsPath $list
+    Refresh-PresetCombo
+    $cmbFPreset.SelectedItem = $name
+})
+$btnFDelPreset.add_Click({
+    if ($cmbFPreset.SelectedIndex -le 0) { [System.Windows.Forms.MessageBox]::Show('Kies eerst een preset in de lijst.', 'Preset') | Out-Null; return }
+    $name = [string]$cmbFPreset.SelectedItem
+    if ([System.Windows.Forms.MessageBox]::Show("Preset '$name' verwijderen?", 'Preset', 'YesNo') -ne 'Yes') { return }
+    Save-JsonFile $FlashPresetsPath @(Get-FlashPresets | Where-Object { $_.Name -ne $name })
+    Refresh-PresetCombo
+})
+$btnFClear.add_Click({
+    $grid.EndEdit() | Out-Null
+    foreach ($r in $grid.Rows) { $r.Cells['Sel'].Value = $false; $r.Cells['Flash'].Value = ''; $r.Cells['Korting'].Value = '' }
+    Apply-FlashFilter; Update-FlashPanel
+})
+$btnFRepeat.add_Click({ Apply-FlashSetup (Load-JsonFile $FlashLastPath) })
+$btnFLoad.add_Click({ Load-FlashProducts $true })
+
+# ---------- Paneel bijwerken ----------
+function Update-FlashPanel {
+    if ($script:FlashActive) {
+        $left = ([DateTime]::Parse($script:FlashActive.EndUtc, $Inv, [System.Globalization.DateTimeStyles]::RoundtripKind)) - [DateTime]::UtcNow
+        if ($left.TotalSeconds -lt 0) { $left = [TimeSpan]::Zero }
+        $lblFClock.Text = ('{0:00}:{1:00}' -f [Math]::Floor($left.TotalMinutes), $left.Seconds)
+        $lblFClock.ForeColor = [System.Drawing.Color]::FromArgb(244, 180, 0)
+        $cnt = @($script:FlashActive.Items).Count
+        if ($left.TotalSeconds -le 0) { $lblFInfo.Text = 'PRIJZEN WORDEN TERUGGEZET...' } else { $lblFInfo.Text = "FLASHSALE LOOPT - $cnt product(en)" }
+        if (-not $script:FlashUiLocked) {
+            $grid.EndEdit() | Out-Null
+            $grid.ReadOnly = $true; $btnFStart.Enabled = $false; $btnFRepeat.Enabled = $false; $flowDur.Enabled = $false
+            $cmbFPreset.Enabled = $false; $btnFClear.Enabled = $false; $btnFLoad.Enabled = $false
+            $btnFSavePreset.Enabled = $false; $btnFDelPreset.Enabled = $false; $txtFZoek.Enabled = $false; $cmbFSet.Enabled = $false; $btnFSet.Enabled = $false; $btnFSetEdit.Enabled = $false
+            $script:FlashUiLocked = $true
+        }
+        $tabFlash.Text = "Flashsales (" + $lblFClock.Text + ")"
+    } else {
+        $sel = @(Get-SelectedFlashRows).Count
+        $lblFClock.Text = ('{0:00}:00' -f $script:FlashMinutesSel)
+        $lblFClock.ForeColor = [System.Drawing.Color]::White
+        $lblFInfo.Text = "KLAAR OM TE STARTEN - $sel geselecteerd"
+        if ($script:FlashUiLocked -or $null -eq $script:FlashUiLocked) {
+            $grid.ReadOnly = $false
+            foreach ($cn in @('Product', 'Normaal', 'Korting', 'Voorraad')) { $grid.Columns[$cn].ReadOnly = $true }
+            $btnFStart.Enabled = $true; $flowDur.Enabled = $true; $cmbFPreset.Enabled = $true; $btnFClear.Enabled = $true
+            $btnFSavePreset.Enabled = $true; $btnFDelPreset.Enabled = $true; $txtFZoek.Enabled = $true; $cmbFSet.Enabled = $true; $btnFSet.Enabled = $true; $btnFSetEdit.Enabled = $true
+            if (-not $script:FlashLoading) { $btnFLoad.Enabled = $true }
+            $script:FlashUiLocked = $false
+        }
+        $last = Load-JsonFile $FlashLastPath
+        if ($last -and @($last.Items).Count -gt 0) {
+            $when = ''
+            try { $when = ' - ' + ([DateTime]::Parse([string]$last.Started, $Inv, [System.Globalization.DateTimeStyles]::RoundtripKind)).ToLocalTime().ToString('dd-MM HH:mm') } catch {}
+            $btnFRepeat.Text = "Laatste flashsale opnieuw`n" + ("{0} product(en) - {1} min{2}" -f @($last.Items).Count, $last.Minutes, $when)
+            $btnFRepeat.Enabled = $true
+        } else {
+            $btnFRepeat.Text = "Laatste flashsale opnieuw`n(nog geen)"
+            $btnFRepeat.Enabled = $false
+        }
+        $tabFlash.Text = 'Flashsales'
+    }
+}
+
+# ---------- Prijzen naar Whatnot sturen ----------
+function Send-Prices($entries, [string]$field) {
+    # $entries: items met ProductId, VariantId, Currency en het veld met het bedrag.
+    # Geeft de VariantIds terug die gelukt zijn.
+    $ok = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($grp in ($entries | Group-Object ProductId)) {
+        $chunk = @($grp.Group)
+        for ($i = 0; $i -lt $chunk.Count; $i += 10) {
+            $part = @($chunk[$i..([Math]::Min($i + 9, $chunk.Count - 1))])
+            $vars = @()
+            foreach ($e in $part) {
+                $price = @{ amount = [string]$e.$field }
+                if ($e.Currency) { $price.currency = [string]$e.Currency }
+                $vars += @{ id = [string]$e.VariantId; price = $price }
+            }
+            try {
+                Start-Sleep -Milliseconds 120
+                $res = Invoke-WhatnotSend 'PATCH' "/products/$($grp.Name)/variants" @{ variants = $vars; allow_partial_updates = $true }
+                $bad = New-Object System.Collections.Generic.HashSet[string]
+                if ($res -and $res.errors) { foreach ($er in @($res.errors)) { [void]$bad.Add([string]$er.id); Write-Log ("Prijs variant {0}: {1} {2}" -f $er.id, $er.code, $er.message) } }
+                foreach ($e in $part) { if (-not $bad.Contains([string]$e.VariantId)) { [void]$ok.Add([string]$e.VariantId) } }
+            } catch {
+                Write-Log ("Prijs aanpassen product {0} mislukt: {1}" -f $grp.Name, $_)
+            }
+        }
+    }
+    return ,$ok
+}
+
+function Write-FlashBanner {
+    if (-not $script:FlashActive) { Write-Banner ''; return }
+    $left = ([DateTime]::Parse($script:FlashActive.EndUtc, $Inv, [System.Globalization.DateTimeStyles]::RoundtripKind)) - [DateTime]::UtcNow
+    if ($left.TotalSeconds -le 0) { Write-Banner ''; return }
+    $first = @($script:FlashActive.Items)[0]
+    $txt = "FLASH: " + $first.Title + " nu " + (Fmt-Eur ([decimal]::Parse([string]$first.FlashDec, $Inv)))
+    $more = @($script:FlashActive.Items).Count - 1
+    if ($more -gt 0) { $txt += " (+$more)" }
+    $txt += ('  -  nog {0:00}:{1:00}' -f [Math]::Floor($left.TotalMinutes), $left.Seconds)
+    Write-Banner $txt
+}
+
+function Start-Flash {
+    $grid.EndEdit() | Out-Null
+    $rows = @(Get-SelectedFlashRows)
+    if ($rows.Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Vink eerst een of meer producten aan.', 'Flashsale') | Out-Null; return }
+    foreach ($r in $rows) {
+        if ($null -eq (Parse-UserPrice $r.Cells['Flash'].Value)) {
+            [System.Windows.Forms.MessageBox]::Show("Vul een geldige flashprijs in voor:`n$($r.Tag.Title)", 'Flashsale') | Out-Null; return
+        }
+    }
+    Set-Status 'Actuele prijzen controleren bij Whatnot...' 'grijs'; [System.Windows.Forms.Application]::DoEvents()
+    # Actuele normale prijs ophalen, zodat we precies die terugzetten
+    $items = @()
+    $fresh = @{}
+    try {
+        foreach ($prodId in @($rows | ForEach-Object { $_.Tag.ProductId } | Select-Object -Unique)) {
+            Start-Sleep -Milliseconds 120
+            foreach ($v in @((Invoke-Whatnot "/products/$prodId/variants?limit=50").data)) { $fresh[[string]$v.id] = $v }
+        }
+    } catch {
+        Set-Status 'Flashsale niet gestart.' 'fout'
+        [System.Windows.Forms.MessageBox]::Show("Kon de actuele prijzen niet ophalen. Er is niets veranderd.`n`n$($_.Exception.Message)", 'Flashsale') | Out-Null
+        return
+    }
+    $warn = @()
+    foreach ($r in $rows) {
+        $p = $r.Tag
+        $v = $fresh[[string]$p.VariantId]
+        if (-not $v -or -not $v.price) { [System.Windows.Forms.MessageBox]::Show("Product niet meer gevonden op Whatnot:`n$($p.Title)`n`nKlik op 'Producten verversen'. Er is niets veranderd.", 'Flashsale') | Out-Null; Set-Status 'Flashsale niet gestart.' 'fout'; return }
+        $orig = [string]$v.price.amount
+        $normal = Amount-ToDec $orig
+        $f = Parse-UserPrice $r.Cells['Flash'].Value
+        if ($f -ge $normal) { [System.Windows.Forms.MessageBox]::Show("De flashprijs moet lager zijn dan de normale prijs ($(Fmt-Eur $normal)):`n$($p.Title)", 'Flashsale') | Out-Null; Set-Status 'Flashsale niet gestart.' 'fout'; return }
+        $pct = [Math]::Round((1 - ($f / $normal)) * 100)
+        if ($pct -gt $FlashMaxDiscount) { $warn += ("{0}:  {1} -> {2}  (-{3}%)" -f $p.Title, (Fmt-Eur $normal), (Fmt-Eur $f), $pct) }
+        $items += [pscustomobject]@{ ProductId = $p.ProductId; VariantId = $p.VariantId; Title = $p.Title; Currency = [string]$v.price.currency; OrigAmount = $orig; FlashAmount = (Dec-ToAmount $f); FlashDec = $f.ToString('0.00', $Inv); Restored = $false }
+    }
+    if ($warn.Count -gt 0) {
+        $msg = "Meer dan $FlashMaxDiscount% korting:`n`n" + ($warn -join "`n") + "`n`nWeet je dit zeker?`nNa het starten kun je de flashsale niet meer stoppen."
+        $ans = [System.Windows.Forms.MessageBox]::Show($msg, 'Weet je dit zeker?', 'YesNo', 'Warning', 'Button2')
+        if ($ans -ne 'Yes') { Set-Status 'Flashsale niet gestart. Pas de prijs aan.' 'grijs'; return }
+    }
+    $mins = [int]$script:FlashMinutesSel
+    $active = [pscustomobject]@{ Started = [DateTime]::UtcNow.ToString('o'); EndUtc = [DateTime]::UtcNow.AddMinutes($mins).ToString('o'); Minutes = $mins; Items = $items }
+    # Eerst opslaan, zodat de oude prijzen ook na een crash teruggezet worden
+    Save-JsonFile $FlashActivePath $active
+    Set-Status 'Flashprijzen naar Whatnot sturen...' 'grijs'; [System.Windows.Forms.Application]::DoEvents()
+    $ok = Send-Prices $items 'FlashAmount'
+    if ($ok.Count -lt $items.Count) {
+        # Niet alles gelukt: alles terugdraaien
+        $failed = @($items | Where-Object { -not $ok.Contains([string]$_.VariantId) } | ForEach-Object { $_.Title })
+        foreach ($it in $items) { if (-not $ok.Contains([string]$it.VariantId)) { $it.Restored = $true } }
+        $script:FlashActive = $active
+        $active.EndUtc = [DateTime]::UtcNow.ToString('o')
+        Save-JsonFile $FlashActivePath $active
+        Restore-Flash
+        [System.Windows.Forms.MessageBox]::Show("Flashsale niet gestart: bij deze producten lukte het niet om de prijs aan te passen:`n`n" + ($failed -join "`n") + "`n`nAlle prijzen worden teruggezet. Kijk in het logbestand voor details. Heeft je API-sleutel het recht 'write:inventory'?", 'Flashsale') | Out-Null
+        return
+    }
+    # Laatste flashsale onthouden (voor de knop 'opnieuw')
+    $last = [pscustomobject]@{ Started = $active.Started; Minutes = $mins; Items = @($items | ForEach-Object { [pscustomobject]@{ ProductId = $_.ProductId; VariantId = $_.VariantId; Title = $_.Title; Flash = $_.FlashDec } }) }
+    Save-JsonFile $FlashLastPath $last
+    $script:FlashActive = $active
+    Write-Log ("Flashsale gestart: {0} product(en), {1} min" -f $items.Count, $mins)
+    Set-Status ("Flashsale loopt: {0} product(en), {1} minuten." -f $items.Count, $mins) 'ok'
+    Update-FlashPanel; Write-FlashBanner
+}
+
+function Restore-Flash {
+    if (-not $script:FlashActive) { return }
+    $todo = @($script:FlashActive.Items | Where-Object { -not $_.Restored })
+    if ($todo.Count -gt 0) {
+        Set-Status 'Flashsale afgelopen: normale prijzen terugzetten...' 'grijs'; [System.Windows.Forms.Application]::DoEvents()
+        $ok = Send-Prices $todo 'OrigAmount'
+        foreach ($it in $todo) { if ($ok.Contains([string]$it.VariantId)) { $it.Restored = $true } }
+        Save-JsonFile $FlashActivePath $script:FlashActive
+    }
+    $left = @($script:FlashActive.Items | Where-Object { -not $_.Restored })
+    if ($left.Count -gt 0) {
+        $script:FlashNextRetry = [DateTime]::UtcNow.AddSeconds(30)
+        Set-Status ("Let op: {0} prijs/prijzen nog niet teruggezet. Nieuwe poging over 30 sec." -f $left.Count) 'fout'
+        Write-Log ("Terugzetten nog niet gelukt voor: " + (($left | ForEach-Object { $_.Title }) -join ', '))
+        return
+    }
+    Remove-Item $FlashActivePath -Force -ErrorAction SilentlyContinue
+    Write-Log 'Flashsale afgelopen, alle prijzen teruggezet'
+    $script:FlashActive = $null
+    Write-Banner ''
+    Set-Status 'Flashsale afgelopen. Alle normale prijzen staan weer terug.' 'ok'
+    Update-FlashPanel
+}
+
+$btnFStart.add_Click({ if (-not $script:FlashActive) { Start-Flash } })
+
+$flashTimer = New-Object System.Windows.Forms.Timer
+$flashTimer.Interval = 1000
+$flashTimer.add_Tick({
+    if (-not $script:FlashActive) { return }
+    try {
+        $end = [DateTime]::Parse($script:FlashActive.EndUtc, $Inv, [System.Globalization.DateTimeStyles]::RoundtripKind)
+        Update-FlashPanel
+        Write-FlashBanner
+        if ([DateTime]::UtcNow -ge $end -and [DateTime]::UtcNow -ge $script:FlashNextRetry) {
+            $script:FlashNextRetry = [DateTime]::UtcNow.AddSeconds(30)
+            Restore-Flash
+        }
+    } catch { Write-Log "Flash-timer: $_" }
+})
+
+function Init-Flash {
+    Refresh-PresetCombo
+    foreach ($rb in $script:DurButtons) { if ([int]$rb.Tag -eq 15) { $rb.Checked = $true } }
+    Load-FlashProducts $false
+    # Liep er nog een flashsale toen het programma afsloot? Dan oppakken of meteen terugzetten.
+    $act = Load-JsonFile $FlashActivePath
+    if ($act -and @($act.Items).Count -gt 0) {
+        $script:FlashActive = $act
+        Write-Log 'Lopende flashsale gevonden bij opstarten'
+    }
+    Update-FlashPanel
+    Write-FlashBanner
+    $flashTimer.Start()
+}
+
 # ---------- Knoppen ----------
 $btnStart.add_Click({
     $script:Running = -not $script:Running
@@ -910,11 +1529,19 @@ $btnNoLogo.add_Click({
     $script:Config.LogoPath = ''; Save-Config
     [System.Windows.Forms.MessageBox]::Show('Logo weggehaald. Stickers worden weer zonder logo geprint.', 'Logo') | Out-Null
 })
-$form.add_FormClosing({ $timer.Stop(); Save-Config; Save-Seen; Save-Buyers })
+$form.add_FormClosing({
+    param($s, $e)
+    if ($script:FlashActive -and -not $script:RestartAfterClose) {
+        $ans = [System.Windows.Forms.MessageBox]::Show("Er loopt nog een flashsale.`n`nAls je nu afsluit, worden de normale prijzen pas teruggezet zodra je de stickerprinter weer opstart.`n`nToch afsluiten?", 'Flashsale loopt', 'YesNo', 'Warning', 'Button2')
+        if ($ans -ne 'Yes') { $e.Cancel = $true; return }
+    }
+    $timer.Stop(); $flashTimer.Stop(); Save-Config; Save-Seen; Save-Buyers
+})
 
 $form.add_Shown({
     Check-Update $false
     if ($script:RestartAfterClose) { return }
+    try { Init-Flash } catch { Write-Log "Flashsales starten mislukt: $_" }
     if (-not $cmbPrinter.SelectedItem) {
         [System.Windows.Forms.MessageBox]::Show('Geen DYMO-printer gevonden in Windows. Kies je printer bovenin, of installeer eerst DYMO Connect.', 'Printer') | Out-Null
     }

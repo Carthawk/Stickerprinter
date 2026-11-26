@@ -114,3 +114,45 @@ ER GAAT IETS MIS?
   "Alleen verkopen uit live shows" aan staat en of je echt live bent.
 
 Kom je er niet uit? Stuur een foto van het scherm naar Dennis.
+
+FLASHSALES (vanaf versie 2.3)
+=============================
+In het tabblad "Flashsales" zet je de prijs van producten op Whatnot
+tijdelijk lager. Na afloop zet het programma de normale prijs vanzelf terug.
+
+EENMALIG: je API-sleutel moet ook bij de producten mogen.
+  - Maak op whatnot.com/dashboard/developer een nieuwe sleutel met:
+      [x] Bestellingen lezen
+      [x] Klanten lezen
+      [x] Voorraad lezen      (read:inventory)
+      [x] Voorraad schrijven  (write:inventory)
+  - Klik in het programma op "API-sleutel wijzigen" en plak hem.
+  - Klik in het tabblad Flashsales op "Producten verversen".
+
+ZO START JE EEN FLASHSALE
+  1. Typ in een of meer vakken bij "Flashprijs" zelf de prijs (bijv. 4,99).
+     Het vinkje gaat dan vanzelf aan.
+  2. Kies de duur: 5, 10, 15, 20, 30, 60, 90 of 120 minuten.
+  3. Klik op "Start flashsale".
+
+BEVEILIGING
+  - Meer dan 35% korting? Dan wordt het rood en vraagt het programma
+    "Weet je dit zeker?". Standaard staat "Nee" geselecteerd.
+  - Een gestarte flashsale loopt ALTIJD tot het einde. Stoppen kan niet.
+    Controleer dus goed voordat je op Start klikt.
+  - Programma afgesloten of pc uitgevallen tijdens een flashsale?
+    Bij de volgende start worden de normale prijzen meteen teruggezet.
+
+HANDIG
+  - Per set flashen: kies bij "Set" bijvoorbeeld Ascended Heroes en klik
+    "Hele set aanvinken". Alle producten met die setnaam in de titel worden
+    aangevinkt. Typ daarna per product de flashprijs.
+    Mist er een set? Klik "Sets bewerken" en voeg de naam toe.
+  - "Laatste flashsale opnieuw": vult dezelfde producten, prijzen en duur
+    weer in. Daarna nog zelf op Start klikken.
+  - "Opslaan als preset": bewaar een vaste flashsale onder een naam.
+  - Stream-overlay: het programma schrijft de lopende flashsale met
+    aftelklok in het bestand
+      %APPDATA%\WhatnotStickerprinter\flash_banner.txt
+    In OBS/Streamlabs: voeg een Tekst-bron toe, kies "Lees uit bestand"
+    en selecteer dit bestand. Zonder flashsale is het bestand leeg.
