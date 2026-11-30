@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '2.3'
+$AppVersion = '2.6'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 $DataDir    = Join-Path $env:APPDATA 'WhatnotStickerprinter'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
@@ -45,11 +45,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = '' }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -112,6 +112,7 @@ function Save-Buyers {
     } catch { Write-Log "Kopers opslaan mislukt: $_" }
 }
 function Update-Buyer($o, $data, [bool]$printed) {
+    Add-ToQueue $o $data
     if (-not ($o.show_id -and $o.buyer -and $o.buyer.username)) { return }
     $key = ("B|{0}|{1}" -f $o.show_id, $o.buyer.username).ToLower()
     $b = $script:Buyers[$key]
@@ -209,6 +210,7 @@ function New-LabelData($order) {
         Time    = (Get-Date)
         IsBreak = (Test-IsBreak $titles)
         BreakId = (Get-BreakId $items)
+        Titles  = $titles
     }
 }
 
@@ -254,9 +256,12 @@ function Draw-Label($ev, $d) {
     $sc = [Math]::Max(0.3, [double]$script:Config.ScalePct / 100)
     $g.ScaleTransform([single]$sc, [single]$sc)
 
-    # Altijd tekenen op het echte 11352-formaat (54 x 25 mm), los van wat de driver doorgeeft
-    $b = New-Object System.Drawing.Rectangle(0, 0, 213, 98)
-    $padX = 10; $padY = 5
+    # Tekenen op de echte labelmaat (liggend), los van wat de driver doorgeeft
+    $LW = [int]$script:LabelW; $LH = [int]$script:LabelH
+    if ($LW -lt 50 -or $LH -lt 30) { $LW = 213; $LH = 98 }
+    $b = New-Object System.Drawing.Rectangle(0, 0, $LW, $LH)
+    $k = [Math]::Max(0.8, [Math]::Min(1.6, $LH / 98.0))
+    $padX = 10 * $k; $padY = 5 * $k
     $x = $b.X + $padX; $y = $b.Y + $padY
     $w = $b.Width - 2 * $padX
     $bottom = $b.Y + $b.Height - $padY
@@ -270,20 +275,20 @@ function Draw-Label($ev, $d) {
         $lw = $img.Width * $scale; $lh = $img.Height * $scale
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.DrawImage($img, [single]$x, [single]($b.Y + $padY + ($box - $lh) / 2), [single]$lw, [single]$lh)
-        $x += $lw + 6
-        $w -= $lw + 6
+        $x += $lw + 6 * $k
+        $w -= $lw + 6 * $k
     }
 
     # Koper bovenaan: zo groot mogelijk, maar altijd op 1 regel
-    $fUser = Get-FitFont $g $d.Buyer $w 16 ([System.Drawing.FontStyle]::Bold)
+    $fUser = Get-FitFont $g $d.Buyer $w (16 * $k) ([System.Drawing.FontStyle]::Bold)
     $g.DrawString($d.Buyer, $fUser, $black, [single]$x, [single]$y)
 
     # Bestelnummer onderaan
     $nr = '#' + $d.OrderId
-    $fNr = Get-FitFont $g $nr $w 14 ([System.Drawing.FontStyle]::Bold)
+    $fNr = Get-FitFont $g $nr $w (14 * $k) ([System.Drawing.FontStyle]::Bold)
     $nrH = $g.MeasureString($nr, $fNr).Height
     $g.DrawString($nr, $fNr, $black, [single]$x, [single]($bottom - $nrH))
-    $fSmall = New-Object System.Drawing.Font('Segoe UI', [single]7)
+    $fSmall = New-Object System.Drawing.Font('Segoe UI', [single](7 * $k))
     $smallH = $g.MeasureString('Bestelnummer', $fSmall).Height
     $g.DrawString('Bestelnummer', $fSmall, $black, [single]($x + 2), [single]($bottom - $nrH - $smallH + 4))
 
@@ -293,8 +298,18 @@ function Draw-Label($ev, $d) {
 
 function Find-PaperSize($pset) {
     $sizes = @($pset.PaperSizes)
-    if ($script:Config.PaperName) {
-        foreach ($p in $sizes) { if ($p.PaperName -eq $script:Config.PaperName) { return $p } }
+    $pn = [string]$script:Config.PaperName
+    if ($pn -match '^CUSTOM:(\d+)x(\d+)$') {
+        # Eigen labelmaat (honderdste inch, lang x kort): eerst kijken of de driver die maat kent
+        $L = [int]$Matches[1]; $S = [int]$Matches[2]
+        foreach ($p in $sizes) {
+            $a = [Math]::Min($p.Width, $p.Height); $c = [Math]::Max($p.Width, $p.Height)
+            if ([Math]::Abs($a - $S) -le 6 -and [Math]::Abs($c - $L) -le 8) { return $p }
+        }
+        return (New-Object System.Drawing.Printing.PaperSize('Eigen maat', $S, $L))
+    }
+    if ($pn) {
+        foreach ($p in $sizes) { if ($p.PaperName -eq $pn) { return $p } }
     }
     foreach ($p in $sizes) { if ($p.PaperName -match '11352') { return $p } }
     # Op maat zoeken: 25 x 54 mm (98 x 213 honderdste inch), beide kanten op
@@ -314,6 +329,7 @@ function Print-Label($data) {
         $ps = Find-PaperSize $doc.PrinterSettings
         if (-not $ps) { $ps = New-Object System.Drawing.Printing.PaperSize('11352', 98, 213); Write-Log 'Geen 11352-papierformaat gevonden bij deze printer, eigen formaat gebruikt' }
         $doc.DefaultPageSettings.PaperSize = $ps
+        $script:LabelW = [Math]::Max($ps.Width, $ps.Height); $script:LabelH = [Math]::Min($ps.Width, $ps.Height)
         $doc.DefaultPageSettings.Landscape = ($ps.Width -lt $ps.Height)
         $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
         $doc.OriginAtMargins = $false
@@ -1382,6 +1398,547 @@ function Init-Flash {
     $flashTimer.Start()
 }
 
+# ---------- Wachtrij voor de streamers ----------
+$QueuePath = Join-Path $DataDir 'wachtrij.json'
+$script:Queue = New-Object System.Collections.ArrayList
+$script:QIndex = -1
+try {
+    $cutQ = (Get-Date).AddHours(-24).ToString('o')
+    $loaded = @(Read-JsonList $QueuePath | Where-Object { -not ($_.Status -eq 'klaar' -and [string]$_.Time -lt $cutQ) } | Sort-Object -Property @{ Expression = { [string]$_.Time } })
+    foreach ($q in $loaded) {
+        if (-not $q.Buyer) { continue }
+        [void]$script:Queue.Add([pscustomobject]@{
+            Buyer = [string]$q.Buyer; ShowId = [string]$q.ShowId
+            Items = @($q.Items | ForEach-Object { [string]$_ }); Orders = @($q.Orders | ForEach-Object { [string]$_ })
+            Time = [string]$q.Time; Status = [string]$q.Status })
+    }
+    for ($i = 0; $i -lt $script:Queue.Count; $i++) { if ($script:Queue[$i].Status -eq 'bezig') { $script:QIndex = $i } }
+} catch { Write-Log "Wachtrij inlezen mislukt: $_" }
+
+function Save-Queue {
+    try { ConvertTo-Json -InputObject @($script:Queue) -Depth 4 | Set-Content $QueuePath -Encoding UTF8 } catch { Write-Log "Wachtrij opslaan mislukt: $_" }
+}
+
+function Add-ToQueue($o, $data) {
+    try {
+        $items = @($data.Titles)
+        if ($items.Count -eq 0) { $items = @([string]$data.Product) }
+        $buyer = [string]$data.Buyer
+        $show = [string]$o.show_id
+        [void]$script:Queue.Add([pscustomobject]@{
+            Buyer = $buyer; ShowId = $show; Items = $items; Orders = @([string]$o.id)
+            Time = (Get-Date).ToString('o'); Status = 'wacht' })
+        # Nog niemand aan de beurt? Dan begint deze koper meteen.
+        if (-not (Get-QueueCurrent)) { Move-Queue 1 $true; return }
+        Save-Queue; Refresh-Queue
+    } catch { Write-Log "Toevoegen aan wachtrij mislukt: $_" }
+}
+
+function Move-Queue([int]$dir, [bool]$auto = $false) {
+    if ($dir -gt 0) {
+        if ($script:QIndex -ge 0 -and $script:QIndex -lt $script:Queue.Count) {
+            if ($auto -and $script:Queue[$script:QIndex].Status -eq 'bezig') { Refresh-Queue; return }
+            if ($script:Queue[$script:QIndex].Status -eq 'bezig') { $script:Queue[$script:QIndex].Status = 'klaar' }
+        }
+        for ($i = [Math]::Max(0, $script:QIndex + 1); $i -lt $script:Queue.Count; $i++) {
+            if ($script:Queue[$i].Status -eq 'wacht') { $script:QIndex = $i; $script:Queue[$i].Status = 'bezig'; break }
+        }
+    } else {
+        # Terug naar de vorige koper
+        $prev = -1
+        for ($i = $script:QIndex - 1; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $prev = $i; break } }
+        if ($prev -ge 0) {
+            if ($script:QIndex -ge 0 -and $script:Queue[$script:QIndex].Status -eq 'bezig') { $script:Queue[$script:QIndex].Status = 'wacht' }
+            $script:QIndex = $prev; $script:Queue[$prev].Status = 'bezig'
+        }
+    }
+    Save-Queue; Refresh-Queue
+}
+
+function Get-QueueCurrent {
+    if ($script:QIndex -ge 0 -and $script:QIndex -lt $script:Queue.Count -and $script:Queue[$script:QIndex].Status -eq 'bezig') { return $script:Queue[$script:QIndex] }
+    return $null
+}
+function Get-QueueWaiting { return @($script:Queue | Where-Object { $_.Status -eq 'wacht' }) }
+
+function Write-ObsFiles($cur, $wait) {
+    # Tekstbestanden voor OBS (Tekstbron > "Lezen uit bestand")
+    try {
+        $dir = Join-Path $PSScriptRoot 'OBS'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+        $nu = ''; $items = ''
+        if ($cur) { $nu = $cur.Buyer; $items = (@($cur.Items) -join "`r`n") }
+        $next = (@($wait | Select-Object -First 5 | ForEach-Object { $_.Buyer }) -join "`r`n")
+        [System.IO.File]::WriteAllText((Join-Path $dir 'nu_aan_de_beurt.txt'), $nu, [Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dir 'nu_gekocht.txt'), $items, [Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dir 'hierna.txt'), $next, [Text.Encoding]::UTF8)
+    } catch { Write-Log "OBS-bestanden schrijven mislukt: $_" }
+}
+
+# --- tabblad ---
+$tabQueue = New-Object System.Windows.Forms.TabPage; $tabQueue.Text = 'Wachtrij'
+[void]$tabs.TabPages.Add($tabQueue)
+
+$pnlQ = New-Object System.Windows.Forms.Panel; $pnlQ.Dock = 'Top'; $pnlQ.Height = 44
+$btnQPrev = New-Object System.Windows.Forms.Button; $btnQPrev.Text = [char]0x25C0 + ' Vorige'; $btnQPrev.Location = New-Object System.Drawing.Point(6, 7); $btnQPrev.Size = New-Object System.Drawing.Size(90, 30)
+$btnQNext = New-Object System.Windows.Forms.Button; $btnQNext.Text = 'Volgende ' + [char]0x25B6; $btnQNext.Location = New-Object System.Drawing.Point(102, 7); $btnQNext.Size = New-Object System.Drawing.Size(120, 30)
+$btnQNext.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+$btnQBig = New-Object System.Windows.Forms.Button; $btnQBig.Text = 'Groot scherm openen'; $btnQBig.Location = New-Object System.Drawing.Point(230, 7); $btnQBig.Size = New-Object System.Drawing.Size(150, 30)
+$btnQClear = New-Object System.Windows.Forms.Button; $btnQClear.Text = 'Wachtrij leegmaken'; $btnQClear.Location = New-Object System.Drawing.Point(388, 7); $btnQClear.Size = New-Object System.Drawing.Size(140, 30)
+$chkQKeys = New-Object System.Windows.Forms.CheckBox; $chkQKeys.Text = 'Clicker werkt altijd (Page Up / Page Down)'; $chkQKeys.Location = New-Object System.Drawing.Point(540, 12); $chkQKeys.AutoSize = $true
+$chkQKeys.Checked = [bool]$script:Config.QueueHotkeys
+$pnlQ.Controls.AddRange(@($btnQPrev, $btnQNext, $btnQBig, $btnQClear, $chkQKeys))
+
+$lblQNow = New-Object System.Windows.Forms.Label; $lblQNow.Dock = 'Top'; $lblQNow.Height = 70
+$lblQNow.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+$lblQNow.ForeColor = [System.Drawing.Color]::FromArgb(150, 105, 20); $lblQNow.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
+
+$listQ = New-Object System.Windows.Forms.ListView
+$listQ.View = 'Details'; $listQ.FullRowSelect = $true; $listQ.GridLines = $true; $listQ.Dock = 'Fill'
+$listQ.Font = New-Object System.Drawing.Font('Segoe UI', 10.5)
+[void]$listQ.Columns.Add('#', 40); [void]$listQ.Columns.Add('Koper', 200); [void]$listQ.Columns.Add('Gekocht', 470); [void]$listQ.Columns.Add('Sinds', 80)
+$tabQueue.Controls.Add($listQ); $tabQueue.Controls.Add($lblQNow); $tabQueue.Controls.Add($pnlQ)
+
+# --- groot scherm ---
+$script:BigForm = $null
+$script:ColorLogo = $null
+try {
+    $lb = [Convert]::FromBase64String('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')
+    $lms = New-Object System.IO.MemoryStream(,$lb)
+    $script:ColorLogo = New-Object System.Drawing.Bitmap([System.Drawing.Image]::FromStream($lms))
+} catch { Write-Log "Logo voor groot scherm laden mislukt: $_" }
+$rndB = New-Object System.Random(7)
+$script:BigStars = @(for ($i = 0; $i -lt 140; $i++) { ,@($rndB.NextDouble(), $rndB.NextDouble(), (0.6 + $rndB.NextDouble() * 1.6), (40 + $rndB.Next(0, 160))) })
+
+function New-RoundPath([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
+    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $d = [single]([Math]::Min($r * 2, [Math]::Min($w, $h)))
+    $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90); $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+    $p.CloseFigure(); return $p
+}
+function Get-BigFitFont($g, [string]$text, [single]$maxW, [single]$start, [single]$min, $style) {
+    $sz = $start
+    while ($true) {
+        $f = New-Object System.Drawing.Font('Segoe UI', $sz, $style, [System.Drawing.GraphicsUnit]::Pixel)
+        if ($g.MeasureString($text, $f).Width -le $maxW -or $sz -le $min) { return $f }
+        $f.Dispose(); $sz = [single]($sz * 0.92)
+    }
+}
+function Get-GoldBrush([System.Drawing.RectangleF]$r) {
+    $rr = New-Object System.Drawing.RectangleF($r.X, $r.Y, [Math]::Max(1, $r.Width), [Math]::Max(1, $r.Height))
+    $br = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rr, [System.Drawing.Color]::White, [System.Drawing.Color]::White, [single]90)
+    $cb = New-Object System.Drawing.Drawing2D.ColorBlend(4)
+    $cb.Colors = @([System.Drawing.Color]::FromArgb(255, 240, 180), [System.Drawing.Color]::FromArgb(236, 195, 98), [System.Drawing.Color]::FromArgb(196, 146, 48), [System.Drawing.Color]::FromArgb(252, 220, 140))
+    $cb.Positions = @([single]0, [single]0.45, [single]0.62, [single]1)
+    $br.InterpolationColors = $cb
+    return $br
+}
+function Draw-GoldText($g, [string]$text, $font, [single]$cx, [single]$y) {
+    $sz = $g.MeasureString($text, $font)
+    $x = [single]($cx - $sz.Width / 2)
+    $sh = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 0, 0, 0))
+    $g.DrawString($text, $font, $sh, [single]($x + 3), [single]($y + 4)); $sh.Dispose()
+    $br = Get-GoldBrush (New-Object System.Drawing.RectangleF($x, $y, $sz.Width, $sz.Height))
+    $g.DrawString($text, $font, $br, $x, $y); $br.Dispose()
+    return $sz.Height
+}
+function Draw-Diamond($g, [single]$cx, [single]$cy, [single]$r, $color) {
+    $pts = [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF($cx, ($cy - $r))), (New-Object System.Drawing.PointF(($cx + $r), $cy)), (New-Object System.Drawing.PointF($cx, ($cy + $r))), (New-Object System.Drawing.PointF(($cx - $r), $cy)))
+    $b = New-Object System.Drawing.SolidBrush($color); $g.FillPolygon($b, $pts); $b.Dispose()
+}
+
+function Draw-Big($g, $size) {
+    $W = [single]$size.Width; $H = [single]$size.Height
+    if ($W -lt 50 -or $H -lt 50) { return }
+    $s = [single]([Math]::Min($W / 1100, $H / 720))
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'; $g.InterpolationMode = 'HighQualityBicubic'
+    $gold = [System.Drawing.Color]::FromArgb(232, 190, 92); $goldDim = [System.Drawing.Color]::FromArgb(196, 146, 48)
+
+    # achtergrond + sterren
+    $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, 0, $W, $H)), [System.Drawing.Color]::FromArgb(9, 7, 12), [System.Drawing.Color]::FromArgb(24, 17, 12), [single]90)
+    $g.FillRectangle($bg, 0, 0, $W, $H); $bg.Dispose()
+    foreach ($st in $script:BigStars) {
+        $sb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb([int]$st[3], 255, 230, 170))
+        $r = [single]($st[2] * $s); $g.FillEllipse($sb, [single]($st[0] * $W - $r), [single]($st[1] * $H - $r), [single]($r * 2), [single]($r * 2)); $sb.Dispose()
+    }
+    # gouden kader
+    $m = [single](18 * $s)
+    $pf = New-RoundPath $m $m ($W - 2 * $m) ($H - 2 * $m) (26 * $s)
+    $pen = New-Object System.Drawing.Pen($goldDim, [single](3 * $s)); $g.DrawPath($pen, $pf); $pen.Dispose(); $pf.Dispose()
+
+    # kop met logo
+    $logoS = [single](96 * $s)
+    if ($script:ColorLogo) { $g.DrawImage($script:ColorLogo, [single]($m + 22 * $s), [single]($m + 16 * $s), $logoS, $logoS) }
+    $fH = New-Object System.Drawing.Font('Segoe UI', [single](26 * $s), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $tw = $g.MeasureString('NU AAN DE BEURT', $fH).Width
+    $hy = [single]($m + 40 * $s)
+    [void](Draw-GoldText $g 'NU AAN DE BEURT' $fH ($W / 2) $hy)
+    $ly = [single]($hy + 18 * $s)
+    $lp = New-Object System.Drawing.Pen($goldDim, [single](2 * $s))
+    $g.DrawLine($lp, [single]($W / 2 - $tw / 2 - 150 * $s), $ly, [single]($W / 2 - $tw / 2 - 20 * $s), $ly)
+    $g.DrawLine($lp, [single]($W / 2 + $tw / 2 + 20 * $s), $ly, [single]($W / 2 + $tw / 2 + 150 * $s), $ly); $lp.Dispose()
+    $fH.Dispose()
+
+    $cur = Get-QueueCurrent; $wait = Get-QueueWaiting
+
+    # kaart met huidige koper
+    $cx = [single]($m + 40 * $s); $cy = [single]($m + 130 * $s); $cw = [single]($W - 2 * $cx)
+    $nextH = [single](120 * $s); $footH = [single](34 * $s)
+    $ch = [single]($H - $cy - $nextH - $footH - $m - 24 * $s)
+    $pc = New-RoundPath $cx $cy $cw $ch (22 * $s)
+    $cardBr = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF($cx, $cy, $cw, $ch)), [System.Drawing.Color]::FromArgb(235, 26, 20, 16), [System.Drawing.Color]::FromArgb(235, 12, 10, 12), [single]90)
+    $g.FillPath($cardBr, $pc); $cardBr.Dispose()
+    $glow = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(60, 232, 190, 92), [single](10 * $s)); $g.DrawPath($glow, $pc); $glow.Dispose()
+    $cp = New-Object System.Drawing.Pen($gold, [single](2.5 * $s)); $g.DrawPath($cp, $pc); $cp.Dispose(); $pc.Dispose()
+
+    if ($cur) {
+        $fN = Get-BigFitFont $g ([string]$cur.Buyer) ($cw - 80 * $s) (84 * $s) (28 * $s) ([System.Drawing.FontStyle]::Bold)
+        $nh = $g.MeasureString([string]$cur.Buyer, $fN).Height
+        # producten: lettergrootte zo kiezen dat alles past
+        $lines = @($cur.Items)
+        $avail = [single]($ch - 36 * $s - $nh - 30 * $s)
+        $fsz = [single](34 * $s)
+        $maxLines = [Math]::Max(1, [Math]::Floor($avail / ($fsz * 1.45)))
+        while ($lines.Count -gt $maxLines -and $fsz -gt 18 * $s) { $fsz = [single]($fsz * 0.9); $maxLines = [Math]::Max(1, [Math]::Floor($avail / ($fsz * 1.45))) }
+        if ($lines.Count -gt $maxLines) { $extra = $lines.Count - ($maxLines - 1); $lines = @($lines[0..($maxLines - 2)]) + @("+ nog $extra meer") }
+        # alles verticaal in het midden van de kaart
+        $total = [single]($nh + 30 * $s + $lines.Count * $fsz * 1.45)
+        $top = [single]([Math]::Max($cy + 18 * $s, $cy + ($ch - $total) / 2))
+        $nh = Draw-GoldText $g ([string]$cur.Buyer) $fN ($W / 2) $top; $fN.Dispose()
+        $sy = [single]($top + $nh + 6 * $s)
+        $sp = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(120, 196, 146, 48), [single](1.5 * $s))
+        $g.DrawLine($sp, [single]($W / 2 - 220 * $s), $sy, [single]($W / 2 - 16 * $s), $sy); $g.DrawLine($sp, [single]($W / 2 + 16 * $s), $sy, [single]($W / 2 + 220 * $s), $sy); $sp.Dispose()
+        Draw-Diamond $g ($W / 2) $sy (7 * $s) $gold
+        $fI = New-Object System.Drawing.Font('Segoe UI', $fsz, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 240, 230))
+        $iy = [single]($sy + 16 * $s)
+        foreach ($ln in $lines) {
+            $txt = [string]$ln
+            while ($g.MeasureString($txt, $fI).Width -gt ($cw - 120 * $s) -and $txt.Length -gt 4) { $txt = $txt.Substring(0, $txt.Length - 2) }
+            if ($txt -ne [string]$ln) { $txt = $txt.TrimEnd() + '...' }
+            $w2 = $g.MeasureString($txt, $fI).Width
+            $tx = [single]($W / 2 - $w2 / 2 + 14 * $s)
+            Draw-Diamond $g ([single]($tx - 16 * $s)) ([single]($iy + $fsz * 0.62)) (5 * $s) $goldDim
+            $g.DrawString($txt, $fI, $white, $tx, $iy)
+            $iy = [single]($iy + $fsz * 1.45)
+        }
+        $fI.Dispose(); $white.Dispose()
+    } else {
+        $fE = New-Object System.Drawing.Font('Segoe UI', [single](30 * $s), [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
+        $gb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 150, 150))
+        $t = 'Wachten op de volgende verkoop...'; $tsz = $g.MeasureString($t, $fE)
+        $g.DrawString($t, $fE, $gb, [single]($W / 2 - $tsz.Width / 2), [single]($cy + $ch / 2 - $tsz.Height / 2)); $fE.Dispose(); $gb.Dispose()
+    }
+
+    # daarna: genummerde kaartjes
+    $ny = [single]($cy + $ch + 20 * $s)
+    $fL = New-Object System.Drawing.Font('Segoe UI', [single](18 * $s), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $glb = New-Object System.Drawing.SolidBrush($goldDim)
+    $g.DrawString('DAARNA', $fL, $glb, $cx, $ny); $glb.Dispose()
+    $py = [single]($ny + 30 * $s); $ph = [single]($nextH - 36 * $s)
+    $show = @($wait | Select-Object -First 4)
+    if ($show.Count -eq 0) {
+        $gb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(130, 130, 130))
+        $fE = New-Object System.Drawing.Font('Segoe UI', [single](20 * $s), [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
+        $g.DrawString('Nog niemand in de wachtrij', $fE, $gb, $cx, [single]($py + 12 * $s)); $fE.Dispose(); $gb.Dispose()
+    } else {
+        $more = $wait.Count - $show.Count
+        $slots = $show.Count + $(if ($more -gt 0) { 1 } else { 0 })
+        $gap = [single](14 * $s)
+        $pw = [single](($cw - $gap * ($slots - 1)) / [Math]::Max(4, $slots))
+        $px = $cx; $n = 1
+        foreach ($q in $show) {
+            $pp = New-RoundPath $px $py $pw $ph (14 * $s)
+            $pb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(230, 22, 18, 16)); $g.FillPath($pb, $pp); $pb.Dispose()
+            $ppen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(170, 196, 146, 48), [single](1.5 * $s)); $g.DrawPath($ppen, $pp); $ppen.Dispose(); $pp.Dispose()
+            $cr = [single](17 * $s); $ccx = [single]($px + 14 * $s + $cr); $ccy = [single]($py + $ph / 2)
+            $gbr = Get-GoldBrush (New-Object System.Drawing.RectangleF(($ccx - $cr), ($ccy - $cr), ($cr * 2), ($cr * 2)))
+            $g.FillEllipse($gbr, [single]($ccx - $cr), [single]($ccy - $cr), [single]($cr * 2), [single]($cr * 2)); $gbr.Dispose()
+            $fNum = New-Object System.Drawing.Font('Segoe UI', [single](17 * $s), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+            $nb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(20, 14, 8))
+            $ns = $g.MeasureString([string]$n, $fNum); $g.DrawString([string]$n, $fNum, $nb, [single]($ccx - $ns.Width / 2), [single]($ccy - $ns.Height / 2)); $fNum.Dispose(); $nb.Dispose()
+            $tx = [single]($ccx + $cr + 10 * $s); $tw2 = [single]($px + $pw - $tx - 10 * $s)
+            $fQ = Get-BigFitFont $g ([string]$q.Buyer) $tw2 (22 * $s) (12 * $s) ([System.Drawing.FontStyle]::Bold)
+            $wb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(240, 235, 225))
+            $g.DrawString([string]$q.Buyer, $fQ, $wb, $tx, [single]($ccy - $fQ.Size * 0.95)); $fQ.Dispose(); $wb.Dispose()
+            $cnt = @($q.Items).Count
+            $fS = New-Object System.Drawing.Font('Segoe UI', [single](14 * $s), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+            $gb2 = New-Object System.Drawing.SolidBrush($goldDim)
+            $sub = if ($cnt -eq 1) { '1 product' } else { "$cnt producten" }
+            $g.DrawString($sub, $fS, $gb2, $tx, [single]($ccy + 2 * $s)); $fS.Dispose(); $gb2.Dispose()
+            $px = [single]($px + $pw + $gap); $n++
+        }
+        if ($more -gt 0) {
+            $pp = New-RoundPath $px $py ([single]($pw * 0.6)) $ph (14 * $s)
+            $pb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(200, 22, 18, 16)); $g.FillPath($pb, $pp); $pb.Dispose(); $pp.Dispose()
+            $fM = New-Object System.Drawing.Font('Segoe UI', [single](24 * $s), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+            $mb = New-Object System.Drawing.SolidBrush($goldDim); $ms = $g.MeasureString("+$more", $fM)
+            $g.DrawString("+$more", $fM, $mb, [single]($px + $pw * 0.3 - $ms.Width / 2), [single]($py + $ph / 2 - $ms.Height / 2)); $fM.Dispose(); $mb.Dispose()
+        }
+    }
+    $fL.Dispose()
+    # voetregel
+    $fF = New-Object System.Drawing.Font('Segoe UI', [single](12 * $s), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $fb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 100, 95))
+    $tip = 'Volgende: Page Down / pijl rechts / spatie      Vorige: Page Up / pijl links      Flashsale-paneel: F9      Volledig scherm: F11'
+    $ts = $g.MeasureString($tip, $fF); $g.DrawString($tip, $fF, $fb, [single]($W / 2 - $ts.Width / 2), [single]($H - $m - 26 * $s)); $fF.Dispose(); $fb.Dispose()
+}
+
+# --- flashsale-paneel op het grote scherm ---
+function New-DarkButton([string]$text, [int]$x, [int]$y, [int]$w, [int]$h) {
+    $b = New-Object System.Windows.Forms.Button
+    $b.Text = $text; $b.Location = New-Object System.Drawing.Point($x, $y); $b.Size = New-Object System.Drawing.Size($w, $h)
+    $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(196, 146, 48)
+    $b.BackColor = [System.Drawing.Color]::FromArgb(30, 24, 20); $b.ForeColor = [System.Drawing.Color]::FromArgb(240, 230, 210)
+    $b.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+    $b.TabStop = $false; $b.Cursor = 'Hand'
+    return $b
+}
+
+function New-BigFlashPanel {
+    $P = @{}
+    $gold = [System.Drawing.Color]::FromArgb(232, 190, 92)
+    $fp = New-Object System.Windows.Forms.Panel
+    $fp.Dock = 'Right'; $fp.Width = 330; $fp.BackColor = [System.Drawing.Color]::FromArgb(16, 13, 12)
+    $P.Panel = $fp
+
+    $t = New-Object System.Windows.Forms.Label; $t.Text = [char]0x26A1 + ' FLASHSALE'; $t.Location = New-Object System.Drawing.Point(16, 14); $t.AutoSize = $true
+    $t.ForeColor = $gold; $t.Font = New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)
+    $clock = New-Object System.Windows.Forms.Label; $clock.Location = New-Object System.Drawing.Point(10, 50); $clock.Size = New-Object System.Drawing.Size(310, 70)
+    $clock.TextAlign = 'MiddleCenter'; $clock.ForeColor = [System.Drawing.Color]::White; $clock.Font = New-Object System.Drawing.Font('Segoe UI', 38, [System.Drawing.FontStyle]::Bold)
+    $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object System.Drawing.Point(10, 120); $info.Size = New-Object System.Drawing.Size(310, 22)
+    $info.TextAlign = 'MiddleCenter'; $info.ForeColor = [System.Drawing.Color]::FromArgb(244, 180, 0); $info.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $P.Clock = $clock; $P.Info = $info
+
+    $lp = New-Object System.Windows.Forms.Label; $lp.Text = 'Preset'; $lp.Location = New-Object System.Drawing.Point(16, 154); $lp.AutoSize = $true
+    $lp.ForeColor = [System.Drawing.Color]::FromArgb(196, 146, 48); $lp.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $cmb = New-Object System.Windows.Forms.ComboBox; $cmb.DropDownStyle = 'DropDownList'; $cmb.Location = New-Object System.Drawing.Point(16, 174); $cmb.Size = New-Object System.Drawing.Size(296, 28)
+    $cmb.FlatStyle = 'Flat'; $cmb.BackColor = [System.Drawing.Color]::FromArgb(30, 24, 20); $cmb.ForeColor = [System.Drawing.Color]::White
+    $cmb.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+    $cmb.add_SelectionChangeCommitted({
+        param($s, $e)
+        if ($s.SelectedIndex -le 0) { return }
+        $name = [string]$s.SelectedItem
+        $p = Get-FlashPresets | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+        if ($p) { Apply-FlashSetup $p; try { $cmbFPreset.SelectedItem = $name } catch {} }
+        Update-BigFlash $true
+    })
+    $P.Preset = $cmb
+
+    $ld = New-Object System.Windows.Forms.Label; $ld.Text = 'Duur (minuten)'; $ld.Location = New-Object System.Drawing.Point(16, 212); $ld.AutoSize = $true
+    $ld.ForeColor = [System.Drawing.Color]::FromArgb(196, 146, 48); $ld.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $durs = @(); $i = 0
+    foreach ($mm in $FlashMinutes) {
+        $b = New-DarkButton ([string]$mm) (16 + ($i % 4) * 75) (232 + [Math]::Floor($i / 4) * 38) 70 32
+        $b.Tag = $mm
+        $b.add_Click({ param($s, $e) foreach ($rb in $script:DurButtons) { if ([int]$rb.Tag -eq [int]$s.Tag) { $rb.Checked = $true } }; Update-BigFlash $true })
+        $durs += $b; $i++
+    }
+    $P.Durs = $durs
+
+    $ls = New-Object System.Windows.Forms.Label; $ls.Text = 'Producten'; $ls.Location = New-Object System.Drawing.Point(16, 314); $ls.AutoSize = $true
+    $ls.ForeColor = [System.Drawing.Color]::FromArgb(196, 146, 48); $ls.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $lst = New-Object System.Windows.Forms.ListBox; $lst.Location = New-Object System.Drawing.Point(16, 334); $lst.Size = New-Object System.Drawing.Size(296, 120)
+    $lst.Anchor = 'Top,Left,Right,Bottom'; $lst.BorderStyle = 'None'; $lst.IntegralHeight = $false
+    $lst.BackColor = [System.Drawing.Color]::FromArgb(24, 19, 16); $lst.ForeColor = [System.Drawing.Color]::FromArgb(240, 235, 225)
+    $lst.Font = New-Object System.Drawing.Font('Segoe UI', 10); $lst.TabStop = $false; $lst.SelectionMode = 'None'
+    $P.List = $lst
+
+    $bPick = New-DarkButton 'Producten kiezen / prijzen aanpassen' 16 0 296 34
+    $bPick.Anchor = 'Left,Right,Bottom'
+    $bPick.add_Click({ try { if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }; $tabs.SelectedTab = $tabFlash; $form.Activate() } catch {} })
+    $bRep = New-DarkButton 'Laatste flashsale opnieuw' 16 0 296 48
+    $bRep.Anchor = 'Left,Right,Bottom'; $bRep.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+    $bRep.add_Click({ if (-not $script:FlashActive) { Apply-FlashSetup (Load-JsonFile $FlashLastPath); Update-BigFlash $true } })
+    $bStart = New-DarkButton 'START FLASHSALE' 16 0 296 52
+    $bStart.Anchor = 'Left,Right,Bottom'; $bStart.BackColor = [System.Drawing.Color]::FromArgb(34, 139, 34); $bStart.ForeColor = [System.Drawing.Color]::White
+    $bStart.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(120, 200, 120); $bStart.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+    $bStart.add_Click({ if (-not $script:FlashActive) { Start-Flash; Update-BigFlash $true } })
+    $P.Pick = $bPick; $P.Repeat = $bRep; $P.Start = $bStart
+
+    $fp.Controls.AddRange(@($t, $clock, $info, $lp, $cmb, $ld) + $durs + @($ls, $lst, $bPick, $bRep, $bStart))
+    $fp.add_Resize({
+        param($s, $e)
+        $h = $s.ClientSize.Height
+        $script:BigFlash.Start.Top = $h - 66
+        $script:BigFlash.Repeat.Top = $h - 124
+        $script:BigFlash.Pick.Top = $h - 166
+        $script:BigFlash.List.Height = [Math]::Max(40, $h - 166 - 12 - 334)
+    })
+    $script:BigFlash = $P
+    $P.Sig = ''
+    return $fp
+}
+
+function Update-BigFlash([bool]$force = $false) {
+    $P = $script:BigFlash
+    if (-not $P -or -not $script:BigForm -or $script:BigForm.IsDisposed) { return }
+    try {
+        $P.Clock.Text = $lblFClock.Text; $P.Clock.ForeColor = $lblFClock.ForeColor
+        $P.Info.Text = $lblFInfo.Text
+        $active = [bool]$script:FlashActive
+        # presets spiegelen
+        $names = @(); foreach ($it in $cmbFPreset.Items) { $names += [string]$it }
+        $cur = @(); foreach ($it in $P.Preset.Items) { $cur += [string]$it }
+        if (($names -join '|') -ne ($cur -join '|')) { $P.Preset.Items.Clear(); foreach ($n in $names) { [void]$P.Preset.Items.Add($n) }; if ($P.Preset.Items.Count -gt 0) { $P.Preset.SelectedIndex = 0 } }
+        $P.Preset.Enabled = -not $active
+        foreach ($b in $P.Durs) {
+            $sel = ([int]$b.Tag -eq [int]$script:FlashMinutesSel)
+            $b.BackColor = if ($sel) { [System.Drawing.Color]::FromArgb(196, 146, 48) } else { [System.Drawing.Color]::FromArgb(30, 24, 20) }
+            $b.ForeColor = if ($sel) { [System.Drawing.Color]::FromArgb(20, 14, 8) } else { [System.Drawing.Color]::FromArgb(240, 230, 210) }
+            $b.Enabled = -not $active
+        }
+        # producten
+        $lines = @()
+        if ($active) {
+            foreach ($it in @($script:FlashActive.Items)) {
+                $pr = ''; try { $pr = Fmt-Eur ([decimal]::Parse([string]$it.FlashDec, $Inv)) } catch {}
+                $lines += ("{0}   {1}" -f $pr, $it.Title)
+            }
+        } else {
+            foreach ($r in @(Get-SelectedFlashRows)) {
+                $f = Parse-UserPrice $r.Cells['Flash'].Value
+                $pr = if ($null -ne $f) { Fmt-Eur $f } else { '(geen prijs)' }
+                $lines += ("{0}   {1}" -f $pr, $r.Tag.Title)
+            }
+            if ($lines.Count -eq 0) { $lines = @('Nog niets gekozen. Kies een preset of', 'klik op "Producten kiezen".') }
+        }
+        $sig = ($lines -join "`n")
+        if ($force -or $sig -ne $P.Sig) { $P.List.BeginUpdate(); $P.List.Items.Clear(); foreach ($l in $lines) { [void]$P.List.Items.Add($l) }; $P.List.EndUpdate(); $P.Sig = $sig }
+        $P.Repeat.Text = $btnFRepeat.Text; $P.Repeat.Enabled = $btnFRepeat.Enabled -and -not $active
+        $P.Start.Enabled = -not $active
+        $P.Start.Text = if ($active) { 'FLASHSALE LOOPT' } else { 'START FLASHSALE' }
+        $P.Start.BackColor = if ($active) { [System.Drawing.Color]::FromArgb(70, 60, 40) } else { [System.Drawing.Color]::FromArgb(34, 139, 34) }
+    } catch { Write-Log "Flashpaneel bijwerken mislukt: $_" }
+}
+
+function New-BigScreen {
+    if ($script:BigForm -and -not $script:BigForm.IsDisposed) { $script:BigForm.Activate(); return }
+    $bf = New-Object System.Windows.Forms.Form
+    $bf.Text = 'Wachtrij - The TCG Plug'; $bf.BackColor = [System.Drawing.Color]::FromArgb(10, 8, 10)
+    $bf.Size = New-Object System.Drawing.Size(1430, 760); $bf.StartPosition = 'CenterScreen'; $bf.KeyPreview = $true
+    $bf.MinimumSize = New-Object System.Drawing.Size(960, 560)
+    try { $bf.GetType().GetProperty('DoubleBuffered', [Reflection.BindingFlags]'NonPublic,Instance').SetValue($bf, $true, $null) } catch {}
+    $fpanel = New-BigFlashPanel
+    $bf.Controls.Add($fpanel)
+    $fpanel.Visible = ($script:Config.BigFlashPanel -ne $false)
+    $bf.add_Paint({ param($s, $e)
+        try {
+            $w = $s.ClientSize.Width
+            if ($script:BigFlash -and $script:BigFlash.Panel.Visible) { $w -= $script:BigFlash.Panel.Width }
+            Draw-Big $e.Graphics (New-Object System.Drawing.Size($w, $s.ClientSize.Height))
+        } catch { Write-Log "Groot scherm tekenen mislukt: $_" } })
+    if (-not $script:BigTimer) {
+        $script:BigTimer = New-Object System.Windows.Forms.Timer; $script:BigTimer.Interval = 700
+        $script:BigTimer.add_Tick({ if ($script:BigForm -and -not $script:BigForm.IsDisposed) { Update-BigFlash } })
+    }
+    $bf.add_FormClosed({ $script:BigTimer.Stop(); $script:BigFlash = $null })
+    $script:BigTimer.Start()
+    $bf.add_Resize({ param($s, $e) $s.Invalidate() })
+    $bf.add_KeyDown({ param($s, $e)
+        if ($s.ActiveControl -is [System.Windows.Forms.ComboBox] -and @('Left','Right','Up','Down','Space') -contains [string]$e.KeyCode) { return }
+        if ($e.KeyCode -eq 'F9') {
+            if ($script:BigFlash) { $script:BigFlash.Panel.Visible = -not $script:BigFlash.Panel.Visible; $script:Config.BigFlashPanel = $script:BigFlash.Panel.Visible; Save-Config; $s.Invalidate() }
+            $e.Handled = $true; return
+        }
+        if (@('Next','Right','Space','Prior','Left') -contains [string]$e.KeyCode) { $e.SuppressKeyPress = $true }
+        switch ($e.KeyCode) {
+            'Next' { if (-not $script:HotkeysOn) { Move-Queue 1 }; $e.Handled = $true }
+            'Right' { Move-Queue 1; $e.Handled = $true }
+            'Space' { Move-Queue 1; $e.Handled = $true }
+            'Prior' { if (-not $script:HotkeysOn) { Move-Queue -1 }; $e.Handled = $true }
+            'Left' { Move-Queue -1; $e.Handled = $true }
+            'F11' {
+                if ($s.FormBorderStyle -eq 'None') { $s.FormBorderStyle = 'Sizable'; $s.WindowState = 'Normal' }
+                else { $s.FormBorderStyle = 'None'; $s.WindowState = 'Maximized' }
+                $e.Handled = $true }
+            'Escape' { if ($s.FormBorderStyle -eq 'None') { $s.FormBorderStyle = 'Sizable'; $s.WindowState = 'Normal' } }
+        }
+    })
+    $script:BigForm = $bf
+    $bf.Show()
+    Update-BigFlash $true
+    Refresh-Queue
+}
+
+function Refresh-Queue {
+    try {
+        $cur = Get-QueueCurrent
+        $wait = Get-QueueWaiting
+        if ($cur) { $lblQNow.Text = "NU: $($cur.Buyer)`r`n" + (@($cur.Items) -join '  |  ') }
+        else { $lblQNow.Text = "Niemand aan de beurt.`r`nBetaalde verkopen komen hier vanzelf binnen." }
+        $listQ.BeginUpdate(); $listQ.Items.Clear()
+        $n = 1
+        foreach ($q in $wait) {
+            $it = New-Object System.Windows.Forms.ListViewItem([string]$n)
+            [void]$it.SubItems.Add([string]$q.Buyer)
+            [void]$it.SubItems.Add((@($q.Items) -join '  |  '))
+            $t = ''; try { $t = ([DateTime]::Parse([string]$q.Time)).ToString('HH:mm') } catch {}
+            [void]$it.SubItems.Add($t)
+            [void]$listQ.Items.Add($it); $n++
+        }
+        $listQ.EndUpdate()
+        $tabQueue.Text = "Wachtrij ($($wait.Count))"
+        if ($script:BigForm -and -not $script:BigForm.IsDisposed) { $script:BigForm.Invalidate() }
+        Write-ObsFiles $cur $wait
+    } catch { Write-Log "Wachtrij bijwerken mislukt: $_" }
+}
+
+# --- clicker overal laten werken (globale sneltoetsen) ---
+$script:HotkeysOn = $false
+$script:HotWin = $null
+try {
+    Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public class TcgHotKeys : NativeWindow, IDisposable {
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    public event Action<int> Pressed;
+    public TcgHotKeys() { CreateHandle(new CreateParams()); }
+    public bool Register(int id, uint vk) { return RegisterHotKey(this.Handle, id, 0, vk); }
+    public void UnregisterAll() { UnregisterHotKey(this.Handle, 1); UnregisterHotKey(this.Handle, 2); }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0x0312 && Pressed != null) { Pressed(m.WParam.ToInt32()); }
+        base.WndProc(ref m);
+    }
+    public void Dispose() { UnregisterAll(); DestroyHandle(); }
+}
+"@ -ErrorAction Stop
+} catch { Write-Log "Sneltoetsen niet beschikbaar: $_" }
+
+function Set-Hotkeys([bool]$on) {
+    try {
+        if ($script:HotWin) { $script:HotWin.UnregisterAll() }
+        $script:HotkeysOn = $false
+        if (-not $on) { return }
+        if (-not $script:HotWin) {
+            $script:HotWin = New-Object TcgHotKeys
+            $script:HotWin.add_Pressed({ param($id) if ($id -eq 1) { Move-Queue 1 } elseif ($id -eq 2) { Move-Queue -1 } })
+        }
+        $ok1 = $script:HotWin.Register(1, 0x22)   # Page Down
+        $ok2 = $script:HotWin.Register(2, 0x21)   # Page Up
+        $script:HotkeysOn = ($ok1 -and $ok2)
+        if (-not $script:HotkeysOn) {
+            [System.Windows.Forms.MessageBox]::Show('Page Up / Page Down zijn al in gebruik door een ander programma. De clicker werkt dan alleen als het wachtrij-scherm actief is.', 'Clicker') | Out-Null
+        }
+    } catch { Write-Log "Sneltoetsen instellen mislukt: $_" }
+}
+
+$btnQNext.add_Click({ Move-Queue 1 })
+$btnQPrev.add_Click({ Move-Queue -1 })
+$btnQBig.add_Click({ New-BigScreen })
+$btnQClear.add_Click({
+    $a = [System.Windows.Forms.MessageBox]::Show('Weet je zeker dat je de hele wachtrij wilt leegmaken?', 'Wachtrij leegmaken', 'YesNo', 'Warning')
+    if ($a -eq 'Yes') { $script:Queue.Clear(); $script:QIndex = -1; Save-Queue; Refresh-Queue }
+})
+$chkQKeys.add_CheckedChanged({ $script:Config.QueueHotkeys = $chkQKeys.Checked; Save-Config; Set-Hotkeys $chkQKeys.Checked })
+$form.add_FormClosing({ Save-Queue; try { if ($script:HotWin) { $script:HotWin.Dispose() } } catch {} ; try { if ($script:BigForm -and -not $script:BigForm.IsDisposed) { $script:BigForm.Close() } } catch {} })
+$form.add_Shown({ Refresh-Queue; if ($chkQKeys.Checked) { Set-Hotkeys $true } })
+
+
 # ---------- Knoppen ----------
 $btnStart.add_Click({
     $script:Running = -not $script:Running
@@ -1444,6 +2001,9 @@ function Show-LabelSettings {
             $txt = "{0}   ({1:N0} x {2:N0} mm)" -f $p.PaperName, ($p.Width * 0.254), ($p.Height * 0.254)
             [void]$cmb.Items.Add($txt); $names += $p.PaperName
         }
+    }
+    foreach ($cs in @(@('CUSTOM:350x110', 'Eigen maat: 89 x 28 mm (99010)'), @('CUSTOM:350x142', 'Eigen maat: 89 x 36 mm (99012)'), @('CUSTOM:213x98', 'Eigen maat: 54 x 25 mm (11352)'), @('CUSTOM:224x126', 'Eigen maat: 57 x 32 mm (11354)'))) {
+        [void]$cmb.Items.Add($cs[1]); $names += $cs[0]
     }
     $cmb.SelectedIndex = 0
     if ($script:Config.PaperName) { $i = [array]::IndexOf($names, [string]$script:Config.PaperName); if ($i -ge 0) { $cmb.SelectedIndex = $i + 1 } }

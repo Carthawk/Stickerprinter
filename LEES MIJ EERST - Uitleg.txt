@@ -80,6 +80,30 @@ GOED OM TE WETEN
   "break" en "spot". Aanpassen via Instellingen.
 
 
+WACHTRIJ VOOR DE STREAMERS (tabblad "Wachtrij")
+- Elke betaalde verkoop komt vanzelf op volgorde in de wachtrij, met de
+  koper en wat hij gekocht heeft. Elke aankoop is een eigen beurt, in de
+  volgorde waarin hij binnenkwam.
+- "Volgende" = de volgende koper is aan de beurt. "Vorige" = terug.
+- "Groot scherm openen": een groot zwart-goud venster voor de streamers met
+  wie er NU aan de beurt is, wat hij kocht, en wie er daarna komen.
+  Sleep het naar een tweede scherm en druk F11 voor volledig scherm.
+- Rechts op het grote scherm zit een FLASHSALE-paneel: kies een preset of
+  "Laatste flashsale opnieuw", kies de duur en druk START FLASHSALE. Je ziet
+  daar ook de aftelklok en welke producten er in de flashsale zitten.
+  Prijzen aanpassen of producten aanvinken doe je in het hoofdscherm
+  (knop "Producten kiezen / prijzen aanpassen"). F9 = paneel aan/uit.
+- Bedienen met een presentatie-clicker: die drukt Page Down (volgende) en
+  Page Up (vorige). Werkt als het grote scherm actief is. Vink
+  "Clicker werkt altijd" aan om hem ook te laten werken als je in een ander
+  programma zit (dan doen Page Up/Down op deze pc niets anders meer).
+- Voor OBS: in de map van de stickerprinter staat een map "OBS" met
+  nu_aan_de_beurt.txt, nu_gekocht.txt en hierna.txt. Maak in OBS een
+  Tekstbron, vink "Lezen uit bestand" aan en kies een van die bestanden.
+  Ze worden automatisch bijgewerkt.
+- "Wachtrij leegmaken" begint helemaal opnieuw (bijv. bij een nieuwe stream).
+
+
 UPDATES
 - Bij het opstarten kijkt het programma of er een nieuwe versie is.
   Zo ja, dan vraagt hij "Nu bijwerken?". Klik Ja: hij werkt zichzelf bij
@@ -108,6 +132,10 @@ ER GAAT IETS MIS?
   Kies bij Labelformaat het formaat met 11352 (25 x 54 mm), klik
   "Opslaan + testlabel". Nog niet goed? Schuif hem met de mm-vakjes op zijn
   plek en probeer opnieuw.
+- Andere printer of andere labelrollen (bijv. 89 x 28 mm)? Kies bovenin de
+  nieuwe printer. Ga dan naar Instellingen en kies bij Labelformaat de maat
+  van je labels (staat hij er niet tussen, kies dan "Eigen maat: ...").
+  Klik "Opslaan + testlabel". De sticker past zich aan de labelmaat aan.
 - Regel in de lijst is ROOD (FOUT): die sticker is niet geprint.
   Selecteer de regel en klik "Herprint geselecteerde".
 - Komt er niks uit tijdens een show? Check of het vinkje
