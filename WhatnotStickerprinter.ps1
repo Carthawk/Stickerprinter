@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '2.6'
+$AppVersion = '2.9'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 $DataDir    = Join-Path $env:APPDATA 'WhatnotStickerprinter'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
@@ -45,11 +45,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0 }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -372,8 +372,23 @@ function Check-Update([bool]$manual) {
         if ($manual) { [System.Windows.Forms.MessageBox]::Show("Je hebt de nieuwste versie (v$AppVersion).", 'Updates') | Out-Null }
         return
     }
+    if (-not $manual) {
+        # Niet storen: alleen de knop 'Nieuwe versie' laten zien
+        $script:UpdateAvailable = $remote
+        Show-UpdateButton
+        return
+    }
     $ans = [System.Windows.Forms.MessageBox]::Show("Er is een nieuwe versie beschikbaar: v$remote (je hebt nu v$AppVersion).`n`nNu bijwerken? Het programma start daarna vanzelf opnieuw.", 'Update beschikbaar', 'YesNo', 'Question')
     if ($ans -ne 'Yes') { return }
+    Do-Update $remote
+}
+
+function Do-Update([string]$remote) {
+    if ($script:FlashActive) {
+        [System.Windows.Forms.MessageBox]::Show('Er loopt nu een flashsale. Bijwerken kan zodra de flashsale klaar is.', 'Update') | Out-Null
+        return
+    }
+    $base = Get-RawBase $script:Config.UpdateUrl
     try {
         $bytes = Get-WebBytes "$base/WhatnotStickerprinter.ps1"
         $text = [Text.Encoding]::UTF8.GetString($bytes)
@@ -398,8 +413,18 @@ function Check-Update([bool]$manual) {
     }
 }
 
+function Show-UpdateButton {
+    try {
+        if ($script:UpdateAvailable -and $btnUpdate) {
+            $btnUpdate.Text = [char]0x2B06 + "  Nieuwe versie v$($script:UpdateAvailable) - klik om bij te werken"
+            $btnUpdate.Visible = $true; $btnUpdate.BringToFront()
+        }
+    } catch {}
+}
+
 # ---------- Venster ----------
 $script:Config = Load-Config
+$script:UpdateAvailable = $null
 if (-not $script:Config.UpdateUrl) { $script:Config.UpdateUrl = 'https://github.com/Carthawk/Stickerprinter' }
 if (-not $script:Config.InstallTime -and -not $script:FirstRun) { $script:Config.InstallTime = [DateTime]::UtcNow.ToString('o'); Save-Config }
 $script:Running = $false
@@ -424,6 +449,19 @@ function Set-Status($text, $kind) {
     $status.Text = $text
     $status.ForeColor = switch ($kind) { 'ok' { [System.Drawing.Color]::ForestGreen } 'fout' { [System.Drawing.Color]::Firebrick } default { [System.Drawing.Color]::DimGray } }
 }
+
+$btnUpdate = New-Object System.Windows.Forms.Button
+$btnUpdate.Size = New-Object System.Drawing.Size(360, 32); $btnUpdate.Location = New-Object System.Drawing.Point(522, 6)
+$btnUpdate.Anchor = 'Top,Right'; $btnUpdate.Visible = $false; $btnUpdate.FlatStyle = 'Flat'
+$btnUpdate.BackColor = [System.Drawing.Color]::FromArgb(232, 190, 92); $btnUpdate.ForeColor = [System.Drawing.Color]::FromArgb(20, 14, 8)
+$btnUpdate.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(196, 146, 48)
+$btnUpdate.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold); $btnUpdate.Cursor = 'Hand'
+$btnUpdate.add_Click({ if ($script:UpdateAvailable) { Do-Update $script:UpdateAvailable } })
+$form.Controls.Add($btnUpdate)
+
+$updTimer = New-Object System.Windows.Forms.Timer
+$updTimer.Interval = 5 * 60 * 1000   # elke 5 minuten kijken of er een nieuwe versie is
+$updTimer.add_Tick({ if (-not $script:UpdateAvailable) { Check-Update $false } })
 
 $btnStart = New-Object System.Windows.Forms.Button
 $btnStart.Location = New-Object System.Drawing.Point(12, 46); $btnStart.Size = New-Object System.Drawing.Size(110, 30)
@@ -1710,6 +1748,10 @@ function New-BigFlashPanel {
     $info = New-Object System.Windows.Forms.Label; $info.Location = New-Object System.Drawing.Point(10, 120); $info.Size = New-Object System.Drawing.Size(310, 22)
     $info.TextAlign = 'MiddleCenter'; $info.ForeColor = [System.Drawing.Color]::FromArgb(244, 180, 0); $info.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
     $P.Clock = $clock; $P.Info = $info
+    $bUp = New-DarkButton ([char]0x2B06 + ' Update') 200 14 112 28
+    $bUp.BackColor = [System.Drawing.Color]::FromArgb(232, 190, 92); $bUp.ForeColor = [System.Drawing.Color]::FromArgb(20, 14, 8); $bUp.Visible = $false
+    $bUp.add_Click({ if ($script:UpdateAvailable) { Do-Update $script:UpdateAvailable } })
+    $P.Upd = $bUp
 
     $lp = New-Object System.Windows.Forms.Label; $lp.Text = 'Preset'; $lp.Location = New-Object System.Drawing.Point(16, 154); $lp.AutoSize = $true
     $lp.ForeColor = [System.Drawing.Color]::FromArgb(196, 146, 48); $lp.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
@@ -1757,7 +1799,7 @@ function New-BigFlashPanel {
     $bStart.add_Click({ if (-not $script:FlashActive) { Start-Flash; Update-BigFlash $true } })
     $P.Pick = $bPick; $P.Repeat = $bRep; $P.Start = $bStart
 
-    $fp.Controls.AddRange(@($t, $clock, $info, $lp, $cmb, $ld) + $durs + @($ls, $lst, $bPick, $bRep, $bStart))
+    $fp.Controls.AddRange(@($t, $clock, $info, $lp, $cmb, $ld) + $durs + @($ls, $lst, $bPick, $bRep, $bStart, $bUp))
     $fp.add_Resize({
         param($s, $e)
         $h = $s.ClientSize.Height
@@ -1775,6 +1817,7 @@ function Update-BigFlash([bool]$force = $false) {
     $P = $script:BigFlash
     if (-not $P -or -not $script:BigForm -or $script:BigForm.IsDisposed) { return }
     try {
+        $P.Upd.Visible = [bool]$script:UpdateAvailable
         $P.Clock.Text = $lblFClock.Text; $P.Clock.ForeColor = $lblFClock.ForeColor
         $P.Info.Text = $lblFInfo.Text
         $active = [bool]$script:FlashActive
@@ -1939,6 +1982,294 @@ $form.add_FormClosing({ Save-Queue; try { if ($script:HotWin) { $script:HotWin.D
 $form.add_Shown({ Refresh-Queue; if ($chkQKeys.Checked) { Set-Hotkeys $true } })
 
 
+# ---------- OBS: wisselen tussen hit counter en banner ----------
+$script:Obs = $null
+$script:ObsReqId = 0
+$script:ObsShown = ''
+$script:ObsNextSwitch = [DateTime]::MaxValue
+
+function Get-ObsPassword {
+    if (-not $script:Config.ObsPassEnc) { return '' }
+    try {
+        $ss = $script:Config.ObsPassEnc | ConvertTo-SecureString
+        $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
+        try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+    } catch { return '' }
+}
+function Set-ObsPassword([string]$pw) {
+    if (-not $pw) { $script:Config.ObsPassEnc = ''; return }
+    $script:Config.ObsPassEnc = ConvertFrom-SecureString (ConvertTo-SecureString $pw -AsPlainText -Force)
+}
+function Obs-Close {
+    try { if ($script:Obs) { $script:Obs.Dispose() } } catch {}
+    $script:Obs = $null
+}
+function Obs-Send($obj) {
+    $json = ConvertTo-Json -InputObject $obj -Depth 8 -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+    $t = $script:Obs.SendAsync([System.ArraySegment[byte]]::new($bytes), [System.Net.WebSockets.WebSocketMessageType]::Text, $true, [Threading.CancellationToken]::None)
+    if (-not $t.Wait(3000)) { Obs-Close; throw 'OBS reageert niet.' }
+}
+function Obs-Receive([int]$ms) {
+    $buf = New-Object byte[] 65536
+    $acc = New-Object System.IO.MemoryStream
+    do {
+        $t = $script:Obs.ReceiveAsync([System.ArraySegment[byte]]::new($buf), [Threading.CancellationToken]::None)
+        if (-not $t.Wait($ms)) { Obs-Close; throw 'Geen antwoord van OBS.' }
+        $res = $t.Result
+        if ($res.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) { Obs-Close; throw 'OBS heeft de verbinding geweigerd (klopt het wachtwoord?).' }
+        $acc.Write($buf, 0, $res.Count)
+    } while (-not $res.EndOfMessage)
+    return ([Text.Encoding]::UTF8.GetString($acc.ToArray()) | ConvertFrom-Json)
+}
+function Obs-Connect {
+    Obs-Close
+    $ws = New-Object System.Net.WebSockets.ClientWebSocket
+    $ws.Options.AddSubProtocol('obswebsocket.json')
+    $port = [int]$script:Config.ObsPort; if ($port -le 0) { $port = 4455 }
+    try { [void]$ws.ConnectAsync([Uri]"ws://127.0.0.1:$port", [Threading.CancellationToken]::None).Wait(3000) } catch {}
+    if ($ws.State -ne [System.Net.WebSockets.WebSocketState]::Open) {
+        try { $ws.Dispose() } catch {}
+        throw "OBS is niet bereikbaar. Staat OBS aan, en staat de WebSocket-server aan (Extra > WebSocket-serverinstellingen, poort $port)?"
+    }
+    $script:Obs = $ws
+    $hello = Obs-Receive 3000
+    $ident = @{ op = 1; d = @{ rpcVersion = 1; eventSubscriptions = 0 } }
+    if ($hello.d.authentication) {
+        $pw = Get-ObsPassword
+        if (-not $pw) { Obs-Close; throw 'OBS vraagt om een wachtwoord. Vul het OBS-wachtwoord in op dit tabblad.' }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $s1 = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($pw + [string]$hello.d.authentication.salt)))
+        $ident.d.authentication = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($s1 + [string]$hello.d.authentication.challenge)))
+    }
+    Obs-Send $ident
+    $r = Obs-Receive 3000
+    if ($r.op -ne 2) { Obs-Close; throw 'Verbinden met OBS mislukt (klopt het wachtwoord?).' }
+}
+function Obs-Request([string]$type, $data) {
+    if (-not $script:Obs -or $script:Obs.State -ne [System.Net.WebSockets.WebSocketState]::Open) { Obs-Connect }
+    $script:ObsReqId++; $id = "tcg$($script:ObsReqId)"
+    $d = @{ requestType = $type; requestId = $id }
+    if ($null -ne $data) { $d.requestData = $data }
+    Obs-Send @{ op = 6; d = $d }
+    for ($i = 0; $i -lt 10; $i++) {
+        $m = Obs-Receive 3000
+        if ($m.op -eq 7 -and $m.d.requestId -eq $id) {
+            if (-not $m.d.requestStatus.result) { throw ("OBS: " + [string]$m.d.requestStatus.comment) }
+            return $m.d.responseData
+        }
+    }
+    throw 'Geen antwoord van OBS.'
+}
+function Get-ObsScene { return [string](Obs-Request 'GetCurrentProgramScene' $null).currentProgramSceneName }
+
+function Set-OverlayShown([string]$which, [bool]$quiet = $false) {
+    try {
+        $hit = [string]$cmbObsHit.Text; $ban = [string]$cmbObsBan.Text
+        if (-not $hit -or -not $ban) { throw 'Kies eerst welke bron de hit counter is en welke de banner.' }
+        $scene = Get-ObsScene
+        $idH = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $hit }).sceneItemId
+        $idB = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $ban }).sceneItemId
+        # eerst de nieuwe aan, dan de oude uit: zo is er nooit een leeg gat
+        if ($which -eq 'hit') {
+            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idH; sceneItemEnabled = $true })
+            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idB; sceneItemEnabled = $false })
+        } else {
+            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idB; sceneItemEnabled = $true })
+            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idH; sceneItemEnabled = $false })
+        }
+        $script:ObsShown = $which
+        $lblObsState.Text = 'Verbonden met OBS (scene: ' + $scene + ').  Nu in beeld: ' + $(if ($which -eq 'hit') { 'HIT COUNTER' } else { 'BANNER' })
+        $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen
+        $btnObsHit.BackColor = if ($which -eq 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { [System.Drawing.SystemColors]::Control }
+        $btnObsBan.BackColor = if ($which -ne 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { [System.Drawing.SystemColors]::Control }
+        return $true
+    } catch {
+        $lblObsState.Text = 'Wisselen mislukt: ' + $_.Exception.Message
+        $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick
+        Write-Log "OBS wisselen mislukt: $_"
+        if (-not $quiet) { [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'OBS') | Out-Null }
+        return $false
+    }
+}
+
+function Load-ObsSources {
+    try {
+        $scene = Get-ObsScene
+        $items = @((Obs-Request 'GetSceneItemList' @{ sceneName = $scene }).sceneItems | ForEach-Object { [string]$_.sourceName })
+        foreach ($c in @($cmbObsHit, $cmbObsBan)) {
+            $keep = $c.Text; $c.Items.Clear(); foreach ($n in $items) { [void]$c.Items.Add($n) }; $c.Text = $keep
+        }
+        if (-not $cmbObsHit.Text) { $g = $items | Where-Object { $_ -match '(?i)hit' } | Select-Object -First 1; if ($g) { $cmbObsHit.Text = $g } }
+        if (-not $cmbObsBan.Text) { $g = $items | Where-Object { $_ -match '(?i)banner|reclame' } | Select-Object -First 1; if ($g) { $cmbObsBan.Text = $g } }
+        $lblObsState.Text = "Verbonden met OBS (scene: $scene). $($items.Count) bronnen gevonden."
+        $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen
+    } catch {
+        $lblObsState.Text = 'Niet verbonden: ' + $_.Exception.Message
+        $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick
+        [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'OBS') | Out-Null
+    }
+}
+
+# --- tabblad ---
+$tabObs = New-Object System.Windows.Forms.TabPage; $tabObs.Text = 'OBS / afstand'
+[void]$tabs.TabPages.Add($tabObs)
+function New-L($t, $x, $y) { $l = New-Object System.Windows.Forms.Label; $l.Text = $t; $l.Location = New-Object System.Drawing.Point($x, $y); $l.AutoSize = $true; return $l }
+
+$lblObsState = New-Object System.Windows.Forms.Label; $lblObsState.Location = New-Object System.Drawing.Point(12, 10); $lblObsState.Size = New-Object System.Drawing.Size(840, 22)
+$lblObsState.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold); $lblObsState.Text = 'Nog niet verbonden met OBS.'; $lblObsState.ForeColor = [System.Drawing.Color]::DimGray
+
+$btnObsHit = New-Object System.Windows.Forms.Button; $btnObsHit.Text = 'TOON HIT COUNTER'; $btnObsHit.Location = New-Object System.Drawing.Point(12, 40); $btnObsHit.Size = New-Object System.Drawing.Size(260, 64)
+$btnObsHit.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$btnObsBan = New-Object System.Windows.Forms.Button; $btnObsBan.Text = 'TOON BANNER'; $btnObsBan.Location = New-Object System.Drawing.Point(282, 40); $btnObsBan.Size = New-Object System.Drawing.Size(260, 64)
+$btnObsBan.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+
+$grpObs = New-Object System.Windows.Forms.GroupBox; $grpObs.Text = 'Instellingen (eenmalig)'; $grpObs.Location = New-Object System.Drawing.Point(12, 118); $grpObs.Size = New-Object System.Drawing.Size(840, 130)
+$cmbObsHit = New-Object System.Windows.Forms.ComboBox; $cmbObsHit.Location = New-Object System.Drawing.Point(150, 24); $cmbObsHit.Size = New-Object System.Drawing.Size(230, 26); $cmbObsHit.Text = [string]$script:Config.ObsHitSource
+$cmbObsBan = New-Object System.Windows.Forms.ComboBox; $cmbObsBan.Location = New-Object System.Drawing.Point(150, 58); $cmbObsBan.Size = New-Object System.Drawing.Size(230, 26); $cmbObsBan.Text = [string]$script:Config.ObsBanSource
+$btnObsLoad = New-Object System.Windows.Forms.Button; $btnObsLoad.Text = 'Verbinden + bronnen ophalen'; $btnObsLoad.Location = New-Object System.Drawing.Point(150, 92); $btnObsLoad.Size = New-Object System.Drawing.Size(230, 28)
+$txtObsPort = New-Object System.Windows.Forms.TextBox; $txtObsPort.Location = New-Object System.Drawing.Point(560, 24); $txtObsPort.Size = New-Object System.Drawing.Size(80, 26); $txtObsPort.Text = [string]$script:Config.ObsPort
+$txtObsPw = New-Object System.Windows.Forms.TextBox; $txtObsPw.Location = New-Object System.Drawing.Point(560, 58); $txtObsPw.Size = New-Object System.Drawing.Size(230, 26); $txtObsPw.UseSystemPasswordChar = $true
+if ($script:Config.ObsPassEnc) { $txtObsPw.Text = '********' }
+$grpObs.Controls.AddRange(@((New-L 'Bron hit counter:' 12 27), $cmbObsHit, (New-L 'Bron banner:' 12 61), $cmbObsBan, $btnObsLoad, (New-L 'OBS-poort:' 420 27), $txtObsPort, (New-L 'OBS-wachtwoord:' 420 61), $txtObsPw))
+
+$lblObsHelp = New-Object System.Windows.Forms.Label; $lblObsHelp.Location = New-Object System.Drawing.Point(12, 346); $lblObsHelp.Size = New-Object System.Drawing.Size(840, 80); $lblObsHelp.ForeColor = [System.Drawing.Color]::DimGray
+$lblObsHelp.Text = "Eenmalig in OBS: Extra > WebSocket-serverinstellingen > 'WebSocket-server inschakelen' aanvinken. Klik op 'Toon verbindingsgegevens' en neem poort en wachtwoord hier over.`r`nZet de hit counter en de banner als twee bronnen in dezelfde scene, op de plek waar ze moeten komen (niet in een groep). Tip: rechtsklik op een bron > Weergaveovergang > Vervagen, dan wisselen ze met een mooie fade."
+
+$tabObs.Controls.AddRange(@($lblObsState, $btnObsHit, $btnObsBan, $grpObs, $lblObsHelp))
+function Save-ObsSettings {
+    $script:Config.ObsHitSource = $cmbObsHit.Text; $script:Config.ObsBanSource = $cmbObsBan.Text
+    $p = 0; [void][int]::TryParse($txtObsPort.Text, [ref]$p); if ($p -le 0) { $p = 4455 }; $script:Config.ObsPort = $p
+    if ($txtObsPw.Text -ne '********') { Set-ObsPassword $txtObsPw.Text; if ($txtObsPw.Text) { $txtObsPw.Text = '********' } }
+    Save-Config
+}
+$btnObsLoad.add_Click({ Save-ObsSettings; Obs-Close; Load-ObsSources; Save-ObsSettings })
+$btnObsHit.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'hit'); Send-RemoteStatus })
+$btnObsBan.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'banner'); Send-RemoteStatus })
+$form.add_FormClosing({ Obs-Close })
+
+
+
+# ---------- Afstandsbediening (telefoon/pc van Dennis) via ntfy.sh ----------
+# Opdrachten komen binnen op een privé-kanaal en worden alleen uitgevoerd als ze
+# zijn ondertekend met de afstandsbedieningscode (HMAC), dus niemand anders kan ze sturen.
+$RemoteTopic = 'tcgplug-sp-ymaj3jj7ahdh8mqrusz3'
+Add-Type -AssemblyName System.Net.Http
+$script:Http = New-Object System.Net.Http.HttpClient
+$script:Http.Timeout = [TimeSpan]::FromSeconds(20)
+$script:RemoteTask = $null
+$script:RemoteSince = [string][int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+$script:RemoteLastStatus = [DateTime]::MinValue
+$script:RemotePendingUpdate = $false
+
+function Get-RemotePin {
+    if (-not $script:Config.RemotePinEnc) { return '' }
+    try {
+        $ss = $script:Config.RemotePinEnc | ConvertTo-SecureString
+        $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
+        try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+    } catch { return '' }
+}
+function Test-RemoteSig([string]$cmd, [string]$ts, [string]$sig) {
+    $pin = Get-RemotePin
+    if (-not $pin) { return $false }
+    $h = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (,[Text.Encoding]::UTF8.GetBytes($pin))
+    $exp = [Convert]::ToBase64String($h.ComputeHash([Text.Encoding]::UTF8.GetBytes("$cmd|$ts")))
+    return ($exp -eq $sig)
+}
+function Send-RemoteStatus([string]$note = '') {
+    try {
+        $st = [ordered]@{
+            v = $AppVersion; shown = $script:ObsShown; note = $note
+            update = [string]$script:UpdateAvailable; flash = [bool]$script:FlashActive
+            pending = [bool]$script:RemotePendingUpdate; time = (Get-Date).ToString('HH:mm:ss')
+            pin = [bool](Get-RemotePin)
+        }
+        $body = New-Object System.Net.Http.StringContent((ConvertTo-Json $st -Compress), [Text.Encoding]::UTF8, 'text/plain')
+        [void]$script:Http.PostAsync("https://ntfy.sh/$RemoteTopic-status", $body)
+        $script:RemoteLastStatus = Get-Date
+    } catch { Write-Log "Status versturen mislukt: $_" }
+}
+function Invoke-RemoteCommand([string]$cmd) {
+    Write-Log "Afstandsbediening: $cmd"
+    switch ($cmd) {
+        'hit'    { [void](Set-OverlayShown 'hit' $true); Send-RemoteStatus 'Hit counter staat in beeld' }
+        'banner' { [void](Set-OverlayShown 'banner' $true); Send-RemoteStatus 'Banner staat in beeld' }
+        'ping'   { Send-RemoteStatus 'Online' }
+        'update' {
+            Check-Update $false
+            if (-not $script:UpdateAvailable) { Send-RemoteStatus "Geen nieuwe versie gevonden (v$AppVersion)"; return }
+            if ($script:FlashActive) { $script:RemotePendingUpdate = $true; Send-RemoteStatus 'Update volgt zodra de flashsale klaar is'; return }
+            Send-RemoteStatus "Update naar v$($script:UpdateAvailable) wordt geinstalleerd..."
+            Start-Sleep -Milliseconds 400
+            Do-Update $script:UpdateAvailable
+        }
+    }
+}
+function Process-RemoteLines([string]$text) {
+    foreach ($line in ($text -split "`n")) {
+        if (-not $line.Trim()) { continue }
+        try { $ev = $line | ConvertFrom-Json } catch { continue }
+        if ($ev.id) { $script:RemoteSince = [string]$ev.id }
+        if ($ev.event -ne 'message') { continue }
+        # formaat: cmd|tijd|handtekening
+        $parts = ([string]$ev.message).Split('|')
+        if ($parts.Count -ne 3) { continue }
+        $cmd = $parts[0]; $ts = $parts[1]; $sig = $parts[2]
+        if (@('hit', 'banner', 'update', 'ping') -notcontains $cmd) { continue }
+        $tsn = [int64]0; if (-not [int64]::TryParse($ts, [ref]$tsn)) { continue }
+        $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        if ([Math]::Abs($now - $tsn) -gt 180) { Write-Log 'Afstandsbediening: verlopen opdracht genegeerd'; continue }
+        if ($tsn -le [int64]$script:Config.RemoteLastTs) { continue }   # al uitgevoerd (geen herhaling)
+        if (-not (Test-RemoteSig $cmd $ts $sig)) { Write-Log 'Afstandsbediening: opdracht met verkeerde code genegeerd'; continue }
+        $script:Config.RemoteLastTs = $tsn; Save-Config
+        Invoke-RemoteCommand $cmd
+    }
+}
+
+$remoteTimer = New-Object System.Windows.Forms.Timer; $remoteTimer.Interval = 1000
+$script:RemoteNextPoll = Get-Date
+$remoteTimer.add_Tick({
+    try {
+        if (-not (Get-RemotePin)) { return }
+        if ($script:RemoteTask) {
+            if (-not $script:RemoteTask.IsCompleted) { return }
+            $t = $script:RemoteTask; $script:RemoteTask = $null
+            if ($t.Status -eq 'RanToCompletion') { Process-RemoteLines $t.Result; $lblRemote.Text = 'Afstandsbediening: AAN - laatste controle ' + (Get-Date -Format 'HH:mm:ss'); $lblRemote.ForeColor = [System.Drawing.Color]::ForestGreen }
+            else { $lblRemote.Text = 'Afstandsbediening: geen verbinding, probeert opnieuw...'; $lblRemote.ForeColor = [System.Drawing.Color]::DarkOrange }
+            $script:RemoteNextPoll = (Get-Date).AddSeconds(5)
+        }
+        if ((Get-Date) -ge $script:RemoteNextPoll) {
+            $script:RemoteTask = $script:Http.GetStringAsync("https://ntfy.sh/$RemoteTopic/json?poll=1&since=$($script:RemoteSince)")
+        }
+        if ($script:RemotePendingUpdate -and -not $script:FlashActive -and $script:UpdateAvailable) { $script:RemotePendingUpdate = $false; Invoke-RemoteCommand 'update' }
+        if (((Get-Date) - $script:RemoteLastStatus).TotalMinutes -ge 10) { Send-RemoteStatus 'Online' }
+    } catch { Write-Log "Afstandsbediening: $_"; $script:RemoteTask = $null; $script:RemoteNextPoll = (Get-Date).AddSeconds(15) }
+})
+
+$grpRemote = New-Object System.Windows.Forms.GroupBox; $grpRemote.Text = 'Afstandsbediening'; $grpRemote.Location = New-Object System.Drawing.Point(12, 256); $grpRemote.Size = New-Object System.Drawing.Size(840, 84)
+$txtPin = New-Object System.Windows.Forms.TextBox; $txtPin.Location = New-Object System.Drawing.Point(150, 24); $txtPin.Size = New-Object System.Drawing.Size(160, 26); $txtPin.UseSystemPasswordChar = $true
+if ($script:Config.RemotePinEnc) { $txtPin.Text = '********' }
+$btnPin = New-Object System.Windows.Forms.Button; $btnPin.Text = 'Opslaan'; $btnPin.Location = New-Object System.Drawing.Point(318, 22); $btnPin.Size = New-Object System.Drawing.Size(90, 28)
+$lblRemote = New-Object System.Windows.Forms.Label; $lblRemote.Location = New-Object System.Drawing.Point(420, 27); $lblRemote.AutoSize = $true
+$lblRemote.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$lblRemote.Text = if ($script:Config.RemotePinEnc) { 'Afstandsbediening: AAN' } else { 'Afstandsbediening: UIT (vul een code in)' }
+$lblRemote.ForeColor = if ($script:Config.RemotePinEnc) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::DimGray }
+$lblPinHelp = New-Object System.Windows.Forms.Label; $lblPinHelp.Location = New-Object System.Drawing.Point(12, 56); $lblPinHelp.Size = New-Object System.Drawing.Size(820, 22); $lblPinHelp.ForeColor = [System.Drawing.Color]::DimGray
+$lblPinHelp.Text = 'Kies een geheime code (minstens 6 tekens). Dezelfde code vul je één keer in op de afstandsbediening op je telefoon.'
+$grpRemote.Controls.AddRange(@((New-L 'Afstandscode:' 12 27), $txtPin, $btnPin, $lblRemote, $lblPinHelp))
+$tabObs.Controls.Add($grpRemote)
+$btnPin.add_Click({
+    if ($txtPin.Text -eq '********') { return }
+    $pin = $txtPin.Text.Trim()
+    if ($pin -and $pin.Length -lt 6) { [System.Windows.Forms.MessageBox]::Show('Gebruik minstens 6 tekens.', 'Afstandscode') | Out-Null; return }
+    if ($pin) { $script:Config.RemotePinEnc = ConvertFrom-SecureString (ConvertTo-SecureString $pin -AsPlainText -Force); $txtPin.Text = '********'; $lblRemote.Text = 'Afstandsbediening: AAN'; $lblRemote.ForeColor = [System.Drawing.Color]::ForestGreen }
+    else { $script:Config.RemotePinEnc = ''; $lblRemote.Text = 'Afstandsbediening: UIT (vul een code in)'; $lblRemote.ForeColor = [System.Drawing.Color]::DimGray }
+    Save-Config; Send-RemoteStatus 'Code ingesteld'
+})
+$form.add_Shown({ $remoteTimer.Start(); if (Get-RemotePin) { Send-RemoteStatus 'Programma gestart' } })
+$form.add_FormClosing({ $remoteTimer.Stop() })
+
 # ---------- Knoppen ----------
 $btnStart.add_Click({
     $script:Running = -not $script:Running
@@ -2095,11 +2426,12 @@ $form.add_FormClosing({
         $ans = [System.Windows.Forms.MessageBox]::Show("Er loopt nog een flashsale.`n`nAls je nu afsluit, worden de normale prijzen pas teruggezet zodra je de stickerprinter weer opstart.`n`nToch afsluiten?", 'Flashsale loopt', 'YesNo', 'Warning', 'Button2')
         if ($ans -ne 'Yes') { $e.Cancel = $true; return }
     }
-    $timer.Stop(); $flashTimer.Stop(); Save-Config; Save-Seen; Save-Buyers
+    $timer.Stop(); $flashTimer.Stop(); $updTimer.Stop(); Save-Config; Save-Seen; Save-Buyers
 })
 
 $form.add_Shown({
     Check-Update $false
+    $updTimer.Start()
     if ($script:RestartAfterClose) { return }
     try { Init-Flash } catch { Write-Log "Flashsales starten mislukt: $_" }
     if (-not $cmbPrinter.SelectedItem) {

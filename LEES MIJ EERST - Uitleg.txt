@@ -104,12 +104,32 @@ WACHTRIJ VOOR DE STREAMERS (tabblad "Wachtrij")
 - "Wachtrij leegmaken" begint helemaal opnieuw (bijv. bij een nieuwe stream).
 
 
+HIT COUNTER OF BANNER (tabblad "OBS / afstand")
+- Kies met "TOON HIT COUNTER" of "TOON BANNER" wat er in beeld staat. Dat
+  blijft zo tot iemand het weer verandert (hier of via de afstandsbediening).
+- Eenmalig in OBS: Extra > WebSocket-serverinstellingen > "WebSocket-server
+  inschakelen" aanvinken. Klik "Toon verbindingsgegevens" en neem de poort
+  (meestal 4455) en het wachtwoord over op het tabblad.
+- Zet de hit counter en de banner als twee losse bronnen in dezelfde scene
+  (niet in een groep). Klik "Verbinden + bronnen ophalen" en kies welke bron
+  de hit counter is en welke de banner.
+- Mooier wisselen: rechtsklik op een bron in OBS > Weergaveovergang >
+  Vervagen (doe dit bij allebei).
+
+AFSTANDSBEDIENING (voor Dennis)
+- Vul op het tabblad "OBS / afstand" een geheime afstandscode in (minstens
+  6 tekens) en klik Opslaan. Daarmee kan Dennis vanaf zijn telefoon de hit
+  counter of de banner in beeld zetten en een update laten installeren.
+- Laat de stickerprinter gewoon aan staan; verder hoef je niets te doen.
+
 UPDATES
-- Bij het opstarten kijkt het programma of er een nieuwe versie is.
-  Zo ja, dan vraagt hij "Nu bijwerken?". Klik Ja: hij werkt zichzelf bij
-  en start opnieuw. Je instellingen blijven bewaard.
-- Doe dit niet midden in een stream: klik dan Nee, de vraag komt bij de
-  volgende start terug.
+- Het programma kijkt zelf elke 5 minuten of er een nieuwe versie is.
+- Is die er, dan verschijnt rechtsboven een GOUDEN knop
+  "Nieuwe versie ... - klik om bij te werken" (en op het grote scherm een
+  knop "Update"). Eén klik: hij werkt zichzelf bij en start opnieuw.
+  Je instellingen, wachtrij en sleutel blijven bewaard.
+- Loopt er een flashsale? Dan kan bijwerken pas als die klaar is.
+- Geen haast: de knop blijft staan tot je erop klikt.
 - Zelf controleren: Instellingen > "Nu controleren".
 - Ging er iets mis? De vorige versie staat in de map als
   "WhatnotStickerprinter.vorige-versie.ps1".
