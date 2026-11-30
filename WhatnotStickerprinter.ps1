@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '2.9'
+$AppVersion = '3.2'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 $DataDir    = Join-Path $env:APPDATA 'WhatnotStickerprinter'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
@@ -45,11 +45,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0 }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = '' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -334,6 +334,7 @@ function Print-Label($data) {
         $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
         $doc.OriginAtMargins = $false
         $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+        $doc.PrinterSettings.Copies = 1
         $script:CurrentLabel = $data
         $doc.add_PrintPage({ param($s, $ev) Draw-Label $ev $script:CurrentLabel })
         $doc.Print()
@@ -420,6 +421,16 @@ function Show-UpdateButton {
             $btnUpdate.Visible = $true; $btnUpdate.BringToFront()
         }
     } catch {}
+}
+
+# ---------- Maar één keer tegelijk draaien ----------
+# Draait de tool al (bijv. twee keer geopend)? Dan zou elke bestelling twee stickers krijgen.
+$script:InstanceMutex = New-Object System.Threading.Mutex($false, 'Local\TCGPlugStickerprinterTool')
+$gotMutex = $false
+try { $gotMutex = $script:InstanceMutex.WaitOne(15000) } catch [System.Threading.AbandonedMutexException] { $gotMutex = $true }
+if (-not $gotMutex) {
+    [System.Windows.Forms.MessageBox]::Show("De tool draait al.`n`nKijk onderin de taakbalk: daar staat hij al open. Hij hoeft maar één keer aan te staan.", 'Whatnot tool') | Out-Null
+    exit
 }
 
 # ---------- Venster ----------
@@ -778,6 +789,7 @@ function Poll {
             if ($bkey) { [void]$script:Seen.Add($bkey) }
             try {
                 Print-Label $data
+                Write-Log ("Sticker geprint: order {0} ({1}) [proces {2}]" -f $data.OrderId, $data.Buyer, $PID)
                 if ($data.IsBreak) { Add-Row $data 'Geprint (break)' } else { Add-Row $data 'Geprint' }
                 Update-Buyer $o $data $true
             } catch {
@@ -2144,6 +2156,107 @@ function Save-ObsSettings {
     Save-Config
 }
 $btnObsLoad.add_Click({ Save-ObsSettings; Obs-Close; Load-ObsSources; Save-ObsSettings })
+
+# ---------- Nieuwe banner van GitHub in OBS zetten ----------
+function Get-RepoParts {
+    $u = ([string]$script:Config.UpdateUrl).Trim().TrimEnd('/')
+    if ($u -match 'github\.com/([^/]+)/([^/\.]+)') { return @($Matches[1], $Matches[2]) }
+    if ($u -match 'raw\.githubusercontent\.com/([^/]+)/([^/]+)/') { return @($Matches[1], $Matches[2]) }
+    return $null
+}
+function Get-BannerCurrent([string]$ban) {
+    $cur = (Obs-Request 'GetInputSettings' @{ inputName = $ban }).inputSettings
+    $w = 800; $h = 600
+    if ($cur.width) { $w = [int]$cur.width }; if ($cur.height) { $h = [int]$cur.height }
+    return [pscustomobject]@{ File = [string]$cur.local_file; W = $w; H = $h }
+}
+function Set-BannerSource([string]$ban, [string]$file, [int]$w, [int]$h) {
+    [void](Obs-Request 'SetInputSettings' @{ inputName = $ban; inputSettings = @{ is_local_file = $true; local_file = $file; width = $w; height = $h }; overlay = $true })
+    try { [void](Obs-Request 'PressInputPropertiesButton' @{ inputName = $ban; propertyName = 'refreshnocache' }) } catch {}
+}
+function Restore-PreviousBanner {
+    try {
+        $ban = [string]$cmbObsBan.Text
+        if (-not $ban) { throw 'Er is nog geen bron gekozen voor de banner.' }
+        $prev = [string]$script:Config.PrevBanner
+        if (-not $prev) { throw 'Er is nog geen vorige banner bewaard.' }
+        $pp = $prev.Split('|'); $pFile = $pp[0]; $pW = [int]$pp[1]; $pH = [int]$pp[2]
+        if (-not (Test-Path $pFile)) { throw 'Het bestand van de vorige banner bestaat niet meer.' }
+        $dir = Join-Path $PSScriptRoot 'Banners'
+        $main = Join-Path $dir 'banner.html'; $old = Join-Path $dir 'banner_vorige.html'
+        $cur = Get-BannerCurrent $ban
+        if ($cur.File -eq $main -and $pFile -eq $old) {
+            # Beide in onze map: de twee bestanden omwisselen
+            $tmp = Join-Path $dir 'banner_wissel.tmp'
+            Copy-Item $main $tmp -Force; Copy-Item $old $main -Force; Move-Item $tmp $old -Force
+            Set-BannerSource $ban $main $pW $pH
+        } else {
+            Set-BannerSource $ban $pFile $pW $pH
+        }
+        $script:Config.PrevBanner = $(if ($cur.File -eq $main -and $pFile -eq $old) { "$old|$($cur.W)|$($cur.H)" } else { "$($cur.File)|$($cur.W)|$($cur.H)" })
+        $script:Config.BannerUpdated = (Get-Date).ToString('dd-MM HH:mm') + ' (vorige teruggezet)'; Save-Config
+        $msg = 'Vorige banner staat weer in beeld'
+        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen } catch {}
+        Write-Log $msg
+        return $msg
+    } catch {
+        Write-Log "Vorige banner terugzetten mislukt: $_"
+        try { $lblObsState.Text = 'Terugzetten mislukt: ' + $_.Exception.Message; $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick } catch {}
+        return 'Terugzetten mislukt: ' + $_.Exception.Message
+    }
+}
+
+function Update-BannerFromGitHub([bool]$quiet = $true) {
+    try {
+        $rp = Get-RepoParts
+        if (-not $rp) { throw 'Geen GitHub-adres ingesteld.' }
+        $ban = [string]$cmbObsBan.Text
+        if (-not $ban) { throw 'Er is nog geen bron gekozen voor de banner (tabblad OBS / afstand).' }
+        # Altijd de nieuwste versie: via de GitHub-API, niet via een cache
+        $r = Invoke-WebRequest -Uri "https://api.github.com/repos/$($rp[0])/$($rp[1])/contents/banner.html" -UseBasicParsing -TimeoutSec 60 -Headers @{ Accept = 'application/vnd.github.raw'; 'User-Agent' = 'TCGPlug-Tool' }
+        $bytes = $r.RawContentStream.ToArray()
+        $text = [Text.Encoding]::UTF8.GetString($bytes)
+        if ($text -notmatch '(?i)<html') { throw 'banner.html op GitHub is geen geldige banner.' }
+        $dir = Join-Path $PSScriptRoot 'Banners'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+        $path = Join-Path $dir 'banner.html'
+        # Huidige banner onthouden, zodat je terug kunt
+        try {
+            $cur = Get-BannerCurrent $ban
+            if ($cur.File) {
+                if ($cur.File -eq $path -and (Test-Path $path)) {
+                    $old = Join-Path $dir 'banner_vorige.html'; Copy-Item $path $old -Force
+                    $script:Config.PrevBanner = "$old|$($cur.W)|$($cur.H)"
+                } else { $script:Config.PrevBanner = "$($cur.File)|$($cur.W)|$($cur.H)" }
+            }
+        } catch { Write-Log "Vorige banner onthouden mislukt: $_" }
+        [System.IO.File]::WriteAllBytes($path, $bytes)
+        $settings = @{ is_local_file = $true; local_file = $path }
+        if ($text -match 'name="obs-size"\s+content="(\d+)x(\d+)"') { $settings.width = [int]$Matches[1]; $settings.height = [int]$Matches[2] }
+        [void](Obs-Request 'SetInputSettings' @{ inputName = $ban; inputSettings = $settings; overlay = $true })
+        try { [void](Obs-Request 'PressInputPropertiesButton' @{ inputName = $ban; propertyName = 'refreshnocache' }) } catch {}
+        $script:Config.BannerUpdated = (Get-Date).ToString('dd-MM HH:mm'); Save-Config
+        $msg = "Nieuwe banner staat erin ($($script:Config.BannerUpdated))"
+        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen } catch {}
+        Write-Log $msg
+        return $msg
+    } catch {
+        $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+        $err = if ($code -eq 404) { 'Er staat nog geen banner.html op GitHub.' } else { $_.Exception.Message }
+        Write-Log "Banner ophalen mislukt: $err"
+        try { $lblObsState.Text = 'Banner ophalen mislukt: ' + $err; $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick } catch {}
+        if (-not $quiet) { [System.Windows.Forms.MessageBox]::Show("Banner ophalen mislukt:`n$err", 'Banner') | Out-Null }
+        return "Banner ophalen mislukt: $err"
+    }
+}
+$btnBanGet = New-Object System.Windows.Forms.Button; $btnBanGet.Text = 'Nieuwe banner ophalen'; $btnBanGet.Location = New-Object System.Drawing.Point(560, 40); $btnBanGet.Size = New-Object System.Drawing.Size(200, 64)
+$btnBanGet.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+$btnBanGet.add_Click({ Save-ObsSettings; [void](Update-BannerFromGitHub $false); Send-RemoteStatus 'Banner bijgewerkt' })
+$tabObs.Controls.Add($btnBanGet)
+$btnBanPrev = New-Object System.Windows.Forms.Button; $btnBanPrev.Text = 'Vorige banner terug'; $btnBanPrev.Location = New-Object System.Drawing.Point(768, 40); $btnBanPrev.Size = New-Object System.Drawing.Size(100, 64)
+$btnBanPrev.add_Click({ Save-ObsSettings; $m = Restore-PreviousBanner; if ($m -like 'Terugzetten mislukt*') { [System.Windows.Forms.MessageBox]::Show($m, 'Banner') | Out-Null }; Send-RemoteStatus $m })
+$tabObs.Controls.Add($btnBanPrev)
+
 $btnObsHit.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'hit'); Send-RemoteStatus })
 $btnObsBan.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'banner'); Send-RemoteStatus })
 $form.add_FormClosing({ Obs-Close })
@@ -2184,6 +2297,8 @@ function Send-RemoteStatus([string]$note = '') {
             update = [string]$script:UpdateAvailable; flash = [bool]$script:FlashActive
             pending = [bool]$script:RemotePendingUpdate; time = (Get-Date).ToString('HH:mm:ss')
             pin = [bool](Get-RemotePin)
+            banner = [string]$script:Config.BannerUpdated
+            prev = [bool]$script:Config.PrevBanner
         }
         $body = New-Object System.Net.Http.StringContent((ConvertTo-Json $st -Compress), [Text.Encoding]::UTF8, 'text/plain')
         [void]$script:Http.PostAsync("https://ntfy.sh/$RemoteTopic-status", $body)
@@ -2196,6 +2311,8 @@ function Invoke-RemoteCommand([string]$cmd) {
         'hit'    { [void](Set-OverlayShown 'hit' $true); Send-RemoteStatus 'Hit counter staat in beeld' }
         'banner' { [void](Set-OverlayShown 'banner' $true); Send-RemoteStatus 'Banner staat in beeld' }
         'ping'   { Send-RemoteStatus 'Online' }
+        'bannerupdate' { $m = Update-BannerFromGitHub $true; Send-RemoteStatus $m }
+        'bannerprev'   { $m = Restore-PreviousBanner; Send-RemoteStatus $m }
         'update' {
             Check-Update $false
             if (-not $script:UpdateAvailable) { Send-RemoteStatus "Geen nieuwe versie gevonden (v$AppVersion)"; return }
@@ -2216,7 +2333,7 @@ function Process-RemoteLines([string]$text) {
         $parts = ([string]$ev.message).Split('|')
         if ($parts.Count -ne 3) { continue }
         $cmd = $parts[0]; $ts = $parts[1]; $sig = $parts[2]
-        if (@('hit', 'banner', 'update', 'ping') -notcontains $cmd) { continue }
+        if (@('hit', 'banner', 'update', 'ping', 'bannerupdate', 'bannerprev') -notcontains $cmd) { continue }
         $tsn = [int64]0; if (-not [int64]::TryParse($ts, [ref]$tsn)) { continue }
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         if ([Math]::Abs($now - $tsn) -gt 180) { Write-Log 'Afstandsbediening: verlopen opdracht genegeerd'; continue }
@@ -2447,6 +2564,7 @@ Load-Logo
 Refresh-Buyers
 Update-StartButton
 [System.Windows.Forms.Application]::Run($form)
+try { $script:InstanceMutex.ReleaseMutex() } catch {}
 if ($script:RestartAfterClose) {
     Start-Process powershell.exe -ArgumentList @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File', ('"' + (Join-Path $PSScriptRoot 'WhatnotStickerprinter.ps1') + '"'))
 }

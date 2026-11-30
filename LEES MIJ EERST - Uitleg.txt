@@ -121,6 +121,11 @@ AFSTANDSBEDIENING (voor Dennis)
   6 tekens) en klik Opslaan. Daarmee kan Dennis vanaf zijn telefoon de hit
   counter of de banner in beeld zetten en een update laten installeren.
 - Laat de stickerprinter gewoon aan staan; verder hoef je niets te doen.
+- Nieuwe banner: Dennis zet hem op GitHub als banner.html en drukt op de
+  afstandsbediening op "Nieuwe banner ophalen". De tool zet hem dan zelf in
+  OBS (juiste maat, cache ververst). Kan ook hier met "Nieuwe banner ophalen".
+- "Vorige banner terug(zetten)" zet de banner van daarvoor weer in beeld.
+  Nog een keer drukken wisselt weer terug.
 
 UPDATES
 - Het programma kijkt zelf elke 5 minuten of er een nieuwe versie is.

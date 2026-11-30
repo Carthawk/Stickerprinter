@@ -62,6 +62,13 @@
     </div>
     <div style="height:14px"></div>
     <div class="card">
+      <div class="label">Banner</div>
+      <button class="upd ready" id="bBanUpd">Nieuwe banner ophalen</button>
+      <div style="height:10px"></div>
+      <button class="upd" id="bBanPrev" style="background:#231a13;color:#f3ece0;border-color:#4a3820">Vorige banner terugzetten</button>
+      <div class="meta" id="banInfo">Zet eerst de nieuwe banner op GitHub als <b>banner.html</b>, en druk dan op de knop.</div>
+    </div>
+    <div class="card">
       <div class="label">Updates</div>
       <button class="upd" id="bUpd">Update installeren</button>
       <div class="meta" id="updInfo"></div>
@@ -100,6 +107,8 @@ async function send(cmd, label) {
 }
 $('bHit').onclick = () => send('hit', 'Hit counter wordt getoond...');
 $('bBan').onclick = () => send('banner', 'Banner wordt getoond...');
+$('bBanUpd').onclick = () => send('bannerupdate', 'Nieuwe banner wordt opgehaald...');
+$('bBanPrev').onclick = () => { if (confirm('De vorige banner terugzetten?')) send('bannerprev', 'Vorige banner wordt teruggezet...'); };
 $('bPing').onclick = () => send('ping', 'Status opvragen...');
 $('bUpd').onclick = () => { if (confirm('Update nu installeren op de stream-pc? De stickerprinter start dan even opnieuw.')) send('update', 'Update wordt aangevraagd...'); };
 
@@ -124,6 +133,7 @@ function render(st, when) {
   const dot = ageMin < 12 ? 'ok' : 'old';
   const t = new Date(when * 1000).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   $('meta').innerHTML = '<span class="dot ' + dot + '"></span>' + (ageMin < 12 ? 'Online' : 'Laatst gezien') + ' · ' + t + ' · versie ' + (st.v || '?') + (st.note ? '<br>' + st.note : '') + (st.flash ? '<br>Er loopt een flashsale' : '');
+  if (st.banner) $('banInfo').innerHTML = 'Laatste banner gezet: ' + st.banner + '<br>Nieuwe? Zet hem op GitHub als <b>banner.html</b> en druk op de knop.';
   $('bUpd').classList.toggle('ready', !!st.update);
   $('bUpd').textContent = st.update ? ('Update naar v' + st.update + ' installeren') : 'Update installeren';
   $('updInfo').textContent = st.pending ? 'Update staat klaar en volgt na de flashsale.' : (st.update ? 'Er staat een nieuwe versie klaar.' : 'Geen nieuwe versie bekend. Je kunt toch op de knop drukken om te controleren.');
