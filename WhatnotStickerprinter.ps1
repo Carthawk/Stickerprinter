@@ -11,8 +11,21 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.2'
+$AppVersion = '3.4'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
+# ---------- Zwart-goud thema ----------
+$ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
+$ThPanel  = [System.Drawing.Color]::FromArgb(20, 16, 18)
+$ThField  = [System.Drawing.Color]::FromArgb(28, 22, 18)
+$ThDark   = [System.Drawing.Color]::FromArgb(35, 26, 19)
+$ThText   = [System.Drawing.Color]::FromArgb(240, 230, 210)
+$ThDim    = [System.Drawing.Color]::FromArgb(154, 144, 131)
+$ThGold   = [System.Drawing.Color]::FromArgb(232, 190, 92)
+$ThGold2  = [System.Drawing.Color]::FromArgb(196, 146, 48)
+$ThGreen  = [System.Drawing.Color]::FromArgb(46, 160, 67)
+$ThGreenText = [System.Drawing.Color]::FromArgb(95, 208, 104)
+$ThRed    = [System.Drawing.Color]::FromArgb(255, 105, 95)
+$ThLine   = [System.Drawing.Color]::FromArgb(58, 44, 26)
 $DataDir    = Join-Path $env:APPDATA 'WhatnotStickerprinter'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
 $ConfigPath = Join-Path $DataDir 'config.json'
@@ -458,7 +471,7 @@ $form.Controls.Add($status)
 
 function Set-Status($text, $kind) {
     $status.Text = $text
-    $status.ForeColor = switch ($kind) { 'ok' { [System.Drawing.Color]::ForestGreen } 'fout' { [System.Drawing.Color]::Firebrick } default { [System.Drawing.Color]::DimGray } }
+    $status.ForeColor = switch ($kind) { 'ok' { $ThGreenText } 'fout' { $ThRed } default { $ThDim } }
 }
 
 $btnUpdate = New-Object System.Windows.Forms.Button
@@ -600,34 +613,34 @@ $form.Controls.Add($btnReprint)
 
 $btnToken = New-Object System.Windows.Forms.Button
 $btnToken.Text = 'API-sleutel wijzigen'
-$btnToken.Location = New-Object System.Drawing.Point(190, 475); $btnToken.Size = New-Object System.Drawing.Size(150, 30)
+$btnToken.Location = New-Object System.Drawing.Point(190, 475); $btnToken.Size = New-Object System.Drawing.Size(150, 30); $btnToken.Visible = $false
 $btnToken.Anchor = 'Bottom,Left'
 $form.Controls.Add($btnToken)
 
 $btnLog = New-Object System.Windows.Forms.Button
 $btnLog.Text = 'Logbestand'
-$btnLog.Location = New-Object System.Drawing.Point(348, 475); $btnLog.Size = New-Object System.Drawing.Size(100, 30)
+$btnLog.Location = New-Object System.Drawing.Point(348, 475); $btnLog.Size = New-Object System.Drawing.Size(100, 30); $btnLog.Visible = $false
 $btnLog.Anchor = 'Bottom,Left'
 $form.Controls.Add($btnLog)
 
 $btnLogo = New-Object System.Windows.Forms.Button
 $btnLogo.Text = 'Logo kiezen'
-$btnLogo.Location = New-Object System.Drawing.Point(456, 475); $btnLogo.Size = New-Object System.Drawing.Size(105, 30)
+$btnLogo.Location = New-Object System.Drawing.Point(456, 475); $btnLogo.Size = New-Object System.Drawing.Size(105, 30); $btnLogo.Visible = $false
 $btnLogo.Anchor = 'Bottom,Left'
 $form.Controls.Add($btnLogo)
 
 $btnNoLogo = New-Object System.Windows.Forms.Button
 $btnNoLogo.Text = 'Logo weghalen'
-$btnNoLogo.Location = New-Object System.Drawing.Point(569, 475); $btnNoLogo.Size = New-Object System.Drawing.Size(115, 30)
+$btnNoLogo.Location = New-Object System.Drawing.Point(569, 475); $btnNoLogo.Size = New-Object System.Drawing.Size(115, 30); $btnNoLogo.Visible = $false
 $btnNoLogo.Anchor = 'Bottom,Left'
 $form.Controls.Add($btnNoLogo)
 
 $btnHelp = New-Object System.Windows.Forms.Button
 $btnHelp.Text = 'Uitleg'
-$btnHelp.Location = New-Object System.Drawing.Point(692, 475); $btnHelp.Size = New-Object System.Drawing.Size(90, 30)
+$btnHelp.Location = New-Object System.Drawing.Point(318, 475); $btnHelp.Size = New-Object System.Drawing.Size(90, 30)
 $btnNewBreak = New-Object System.Windows.Forms.Button
 $btnNewBreak.Text = 'Nieuwe break'
-$btnNewBreak.Location = New-Object System.Drawing.Point(788, 475); $btnNewBreak.Size = New-Object System.Drawing.Size(94, 30)
+$btnNewBreak.Location = New-Object System.Drawing.Point(190, 475); $btnNewBreak.Size = New-Object System.Drawing.Size(120, 30)
 $btnNewBreak.Anchor = 'Bottom,Left'
 $btnNewBreak.add_Click({
     $script:Config.BreakRound = [int]$script:Config.BreakRound + 1; Save-Config
@@ -644,8 +657,8 @@ function Add-Row($d, $st) {
     [void]$it.SubItems.Add($d.OrderId)
     [void]$it.SubItems.Add($st)
     $it.Tag = $d
-    if ($st -eq 'FOUT') { $it.ForeColor = [System.Drawing.Color]::Firebrick }
-    if ($st -eq 'Zelfde koper') { $it.ForeColor = [System.Drawing.Color]::Gray }
+    if ($st -eq 'FOUT') { $it.ForeColor = $ThRed }
+    if ($st -eq 'Zelfde koper') { $it.ForeColor = [System.Drawing.Color]::FromArgb(130, 120, 110) }
     $list.Items.Insert(0, $it) | Out-Null
 }
 
@@ -813,7 +826,7 @@ function Poll {
     } catch {
         $code = Get-HttpCode $_
         if ($_.Exception.Message -eq 'GEEN_SLEUTEL') {
-            Set-Status 'Geen API-sleutel ingesteld. Klik op "API-sleutel wijzigen".' 'fout'
+            Set-Status 'Geen API-sleutel ingesteld. Ga naar Instellingen > "API-sleutel wijzigen".' 'fout'
             $script:Running = $false; Update-StartButton
         } elseif ($code -eq 401 -or $code -eq 403) {
             Set-Status "Whatnot weigert de sleutel (code $code). Controleer sleutel en rechten." 'fout'
@@ -954,8 +967,8 @@ foreach ($c in @(@('Product', 250, $true), @('Normaal', 85, $true), @('Flash', 8
 }
 $grid.Columns['Product'].AutoSizeMode = 'Fill'
 $grid.Columns['Flash'].DefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
-$grid.Columns['Flash'].DefaultCellStyle.ForeColor = [System.Drawing.Color]::ForestGreen
-$grid.Columns['Flash'].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(255, 252, 235)
+$grid.Columns['Flash'].DefaultCellStyle.ForeColor = $ThGreenTextText
+$grid.Columns['Flash'].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(42, 33, 18)
 
 $pnlFL.Controls.Add($grid)
 $pnlFL.Controls.Add($pnlFTop)
@@ -981,8 +994,8 @@ foreach ($m in $FlashMinutes) {
     $rb.FlatStyle = 'Flat'
     $rb.add_CheckedChanged({
         param($s, $e)
-        if ($s.Checked) { $script:FlashMinutesSel = [int]$s.Tag; $s.BackColor = [System.Drawing.Color]::ForestGreen; $s.ForeColor = [System.Drawing.Color]::White; Update-FlashPanel }
-        else { $s.BackColor = [System.Drawing.SystemColors]::Control; $s.ForeColor = [System.Drawing.Color]::Black }
+        if ($s.Checked) { $script:FlashMinutesSel = [int]$s.Tag; $s.BackColor = $ThGreen; $s.ForeColor = [System.Drawing.Color]::White; Update-FlashPanel }
+        else { $s.BackColor = $ThDark; $s.ForeColor = $ThText }
     })
     $flowDur.Controls.Add($rb)
     $script:DurButtons += $rb
@@ -990,14 +1003,14 @@ foreach ($m in $FlashMinutes) {
 $spacer1 = New-Object System.Windows.Forms.Label; $spacer1.Dock = 'Top'; $spacer1.Height = 8
 $btnFRepeat = New-Object System.Windows.Forms.Button
 $btnFRepeat.Dock = 'Top'; $btnFRepeat.Height = 48
-$btnFRepeat.BackColor = [System.Drawing.Color]::FromArgb(255, 244, 214)
+$btnFRepeat.BackColor = [System.Drawing.Color]::FromArgb(58, 45, 24)
 $spacer2 = New-Object System.Windows.Forms.Label; $spacer2.Dock = 'Top'; $spacer2.Height = 6
 $btnFStart = New-Object System.Windows.Forms.Button
 $btnFStart.Dock = 'Top'; $btnFStart.Height = 40; $btnFStart.Text = 'Start flashsale'
-$btnFStart.BackColor = [System.Drawing.Color]::ForestGreen; $btnFStart.ForeColor = [System.Drawing.Color]::White
+$btnFStart.BackColor = $ThGreen; $btnFStart.ForeColor = [System.Drawing.Color]::White
 $btnFStart.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
 $lblFNote = New-Object System.Windows.Forms.Label
-$lblFNote.Dock = 'Top'; $lblFNote.Height = 54; $lblFNote.ForeColor = [System.Drawing.Color]::DimGray
+$lblFNote.Dock = 'Top'; $lblFNote.Height = 54; $lblFNote.ForeColor = $ThDim
 $lblFNote.Text = "Na Start ligt alles vast: de flashsale loopt altijd tot het einde. Daarna gaan de prijzen vanzelf terug."
 # Dock=Top stapelt van onder naar boven: laatst toegevoegde staat bovenaan
 $pnlFR.Controls.AddRange(@($lblFNote, $btnFStart, $spacer2, $btnFRepeat, $spacer1, $flowDur, $lblFDur, $lblFInfo, $lblFClock))
@@ -1072,7 +1085,7 @@ function Load-FlashProducts([bool]$fromApi) {
         $code = Get-HttpCode $_
         Write-Log "Producten laden mislukt: $_"
         if ($code -eq 401 -or $code -eq 403) {
-            [System.Windows.Forms.MessageBox]::Show("Je API-sleutel mag de producten niet lezen (code $code).`n`nMaak in Whatnot een nieuwe sleutel met ook de rechten voor voorraad lezen EN voorraad schrijven (read:inventory en write:inventory), en plak die via 'API-sleutel wijzigen'.", 'Rechten ontbreken') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show("Je API-sleutel mag de producten niet lezen (code $code).`n`nMaak in Whatnot een nieuwe sleutel met ook de rechten voor voorraad lezen EN voorraad schrijven (read:inventory en write:inventory), en plak die via 'Instellingen > API-sleutel wijzigen'.", 'Rechten ontbreken') | Out-Null
         } else {
             [System.Windows.Forms.MessageBox]::Show("Producten ophalen mislukt: $($_.Exception.Message)", 'Flashsales') | Out-Null
         }
@@ -1098,23 +1111,23 @@ function Update-FlashRow($r) {
     $normal = Amount-ToDec $p.Amount
     $f = Parse-UserPrice $r.Cells['Flash'].Value
     $cK = $r.Cells['Korting']; $cF = $r.Cells['Flash']
-    $cK.Style.ForeColor = [System.Drawing.Color]::DimGray; $cK.Style.Font = $null
-    $cF.Style.ForeColor = [System.Drawing.Color]::ForestGreen
+    $cK.Style.ForeColor = $ThDim; $cK.Style.Font = $null
+    $cF.Style.ForeColor = $ThGreenTextText
     if ($null -eq $f) {
         $cK.Value = ''
-        if ([string]$cF.Value) { $cK.Value = 'ongeldig'; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick }
+        if ([string]$cF.Value) { $cK.Value = 'ongeldig'; $cK.Style.ForeColor = $ThRed }
         return
     }
     $cF.Value = Fmt-Eur $f
     if ($normal -le 0) { $cK.Value = '?'; return }
     $pct = [Math]::Round((1 - ($f / $normal)) * 100)
     if ($f -ge $normal) {
-        $cK.Value = 'niet lager'; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick
-        $cF.Style.ForeColor = [System.Drawing.Color]::Firebrick
+        $cK.Value = 'niet lager'; $cK.Style.ForeColor = $ThRed
+        $cF.Style.ForeColor = $ThRed
     } elseif ($pct -gt $FlashMaxDiscount) {
-        $cK.Value = "! -$pct%"; $cK.Style.ForeColor = [System.Drawing.Color]::Firebrick
+        $cK.Value = "! -$pct%"; $cK.Style.ForeColor = $ThRed
         $cK.Style.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
-        $cF.Style.ForeColor = [System.Drawing.Color]::Firebrick
+        $cF.Style.ForeColor = $ThRed
     } else {
         $cK.Value = "-$pct%"
     }
@@ -2092,13 +2105,13 @@ function Set-OverlayShown([string]$which, [bool]$quiet = $false) {
         }
         $script:ObsShown = $which
         $lblObsState.Text = 'Verbonden met OBS (scene: ' + $scene + ').  Nu in beeld: ' + $(if ($which -eq 'hit') { 'HIT COUNTER' } else { 'BANNER' })
-        $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen
-        $btnObsHit.BackColor = if ($which -eq 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { [System.Drawing.SystemColors]::Control }
-        $btnObsBan.BackColor = if ($which -ne 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { [System.Drawing.SystemColors]::Control }
+        $lblObsState.ForeColor = $ThGreenText
+        $btnObsHit.BackColor = if ($which -eq 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { $ThDark }
+        $btnObsBan.BackColor = if ($which -ne 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { $ThDark }
         return $true
     } catch {
         $lblObsState.Text = 'Wisselen mislukt: ' + $_.Exception.Message
-        $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick
+        $lblObsState.ForeColor = $ThRed
         Write-Log "OBS wisselen mislukt: $_"
         if (-not $quiet) { [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'OBS') | Out-Null }
         return $false
@@ -2115,10 +2128,10 @@ function Load-ObsSources {
         if (-not $cmbObsHit.Text) { $g = $items | Where-Object { $_ -match '(?i)hit' } | Select-Object -First 1; if ($g) { $cmbObsHit.Text = $g } }
         if (-not $cmbObsBan.Text) { $g = $items | Where-Object { $_ -match '(?i)banner|reclame' } | Select-Object -First 1; if ($g) { $cmbObsBan.Text = $g } }
         $lblObsState.Text = "Verbonden met OBS (scene: $scene). $($items.Count) bronnen gevonden."
-        $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen
+        $lblObsState.ForeColor = $ThGreenText
     } catch {
         $lblObsState.Text = 'Niet verbonden: ' + $_.Exception.Message
-        $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick
+        $lblObsState.ForeColor = $ThRed
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'OBS') | Out-Null
     }
 }
@@ -2129,7 +2142,7 @@ $tabObs = New-Object System.Windows.Forms.TabPage; $tabObs.Text = 'OBS / afstand
 function New-L($t, $x, $y) { $l = New-Object System.Windows.Forms.Label; $l.Text = $t; $l.Location = New-Object System.Drawing.Point($x, $y); $l.AutoSize = $true; return $l }
 
 $lblObsState = New-Object System.Windows.Forms.Label; $lblObsState.Location = New-Object System.Drawing.Point(12, 10); $lblObsState.Size = New-Object System.Drawing.Size(840, 22)
-$lblObsState.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold); $lblObsState.Text = 'Nog niet verbonden met OBS.'; $lblObsState.ForeColor = [System.Drawing.Color]::DimGray
+$lblObsState.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold); $lblObsState.Text = 'Nog niet verbonden met OBS.'; $lblObsState.ForeColor = $ThDim
 
 $btnObsHit = New-Object System.Windows.Forms.Button; $btnObsHit.Text = 'TOON HIT COUNTER'; $btnObsHit.Location = New-Object System.Drawing.Point(12, 40); $btnObsHit.Size = New-Object System.Drawing.Size(260, 64)
 $btnObsHit.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
@@ -2145,7 +2158,7 @@ $txtObsPw = New-Object System.Windows.Forms.TextBox; $txtObsPw.Location = New-Ob
 if ($script:Config.ObsPassEnc) { $txtObsPw.Text = '********' }
 $grpObs.Controls.AddRange(@((New-L 'Bron hit counter:' 12 27), $cmbObsHit, (New-L 'Bron banner:' 12 61), $cmbObsBan, $btnObsLoad, (New-L 'OBS-poort:' 420 27), $txtObsPort, (New-L 'OBS-wachtwoord:' 420 61), $txtObsPw))
 
-$lblObsHelp = New-Object System.Windows.Forms.Label; $lblObsHelp.Location = New-Object System.Drawing.Point(12, 346); $lblObsHelp.Size = New-Object System.Drawing.Size(840, 80); $lblObsHelp.ForeColor = [System.Drawing.Color]::DimGray
+$lblObsHelp = New-Object System.Windows.Forms.Label; $lblObsHelp.Location = New-Object System.Drawing.Point(12, 346); $lblObsHelp.Size = New-Object System.Drawing.Size(840, 80); $lblObsHelp.ForeColor = $ThDim
 $lblObsHelp.Text = "Eenmalig in OBS: Extra > WebSocket-serverinstellingen > 'WebSocket-server inschakelen' aanvinken. Klik op 'Toon verbindingsgegevens' en neem poort en wachtwoord hier over.`r`nZet de hit counter en de banner als twee bronnen in dezelfde scene, op de plek waar ze moeten komen (niet in een groep). Tip: rechtsklik op een bron > Weergaveovergang > Vervagen, dan wisselen ze met een mooie fade."
 
 $tabObs.Controls.AddRange(@($lblObsState, $btnObsHit, $btnObsBan, $grpObs, $lblObsHelp))
@@ -2196,12 +2209,12 @@ function Restore-PreviousBanner {
         $script:Config.PrevBanner = $(if ($cur.File -eq $main -and $pFile -eq $old) { "$old|$($cur.W)|$($cur.H)" } else { "$($cur.File)|$($cur.W)|$($cur.H)" })
         $script:Config.BannerUpdated = (Get-Date).ToString('dd-MM HH:mm') + ' (vorige teruggezet)'; Save-Config
         $msg = 'Vorige banner staat weer in beeld'
-        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen } catch {}
+        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = $ThGreenText } catch {}
         Write-Log $msg
         return $msg
     } catch {
         Write-Log "Vorige banner terugzetten mislukt: $_"
-        try { $lblObsState.Text = 'Terugzetten mislukt: ' + $_.Exception.Message; $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick } catch {}
+        try { $lblObsState.Text = 'Terugzetten mislukt: ' + $_.Exception.Message; $lblObsState.ForeColor = $ThRed } catch {}
         return 'Terugzetten mislukt: ' + $_.Exception.Message
     }
 }
@@ -2237,14 +2250,14 @@ function Update-BannerFromGitHub([bool]$quiet = $true) {
         try { [void](Obs-Request 'PressInputPropertiesButton' @{ inputName = $ban; propertyName = 'refreshnocache' }) } catch {}
         $script:Config.BannerUpdated = (Get-Date).ToString('dd-MM HH:mm'); Save-Config
         $msg = "Nieuwe banner staat erin ($($script:Config.BannerUpdated))"
-        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = [System.Drawing.Color]::ForestGreen } catch {}
+        try { $lblObsState.Text = $msg; $lblObsState.ForeColor = $ThGreenText } catch {}
         Write-Log $msg
         return $msg
     } catch {
         $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
         $err = if ($code -eq 404) { 'Er staat nog geen banner.html op GitHub.' } else { $_.Exception.Message }
         Write-Log "Banner ophalen mislukt: $err"
-        try { $lblObsState.Text = 'Banner ophalen mislukt: ' + $err; $lblObsState.ForeColor = [System.Drawing.Color]::Firebrick } catch {}
+        try { $lblObsState.Text = 'Banner ophalen mislukt: ' + $err; $lblObsState.ForeColor = $ThRed } catch {}
         if (-not $quiet) { [System.Windows.Forms.MessageBox]::Show("Banner ophalen mislukt:`n$err", 'Banner') | Out-Null }
         return "Banner ophalen mislukt: $err"
     }
@@ -2352,7 +2365,7 @@ $remoteTimer.add_Tick({
         if ($script:RemoteTask) {
             if (-not $script:RemoteTask.IsCompleted) { return }
             $t = $script:RemoteTask; $script:RemoteTask = $null
-            if ($t.Status -eq 'RanToCompletion') { Process-RemoteLines $t.Result; $lblRemote.Text = 'Afstandsbediening: AAN - laatste controle ' + (Get-Date -Format 'HH:mm:ss'); $lblRemote.ForeColor = [System.Drawing.Color]::ForestGreen }
+            if ($t.Status -eq 'RanToCompletion') { Process-RemoteLines $t.Result; $lblRemote.Text = 'Afstandsbediening: AAN - laatste controle ' + (Get-Date -Format 'HH:mm:ss'); $lblRemote.ForeColor = $ThGreenText }
             else { $lblRemote.Text = 'Afstandsbediening: geen verbinding, probeert opnieuw...'; $lblRemote.ForeColor = [System.Drawing.Color]::DarkOrange }
             $script:RemoteNextPoll = (Get-Date).AddSeconds(5)
         }
@@ -2371,8 +2384,8 @@ $btnPin = New-Object System.Windows.Forms.Button; $btnPin.Text = 'Opslaan'; $btn
 $lblRemote = New-Object System.Windows.Forms.Label; $lblRemote.Location = New-Object System.Drawing.Point(420, 27); $lblRemote.AutoSize = $true
 $lblRemote.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
 $lblRemote.Text = if ($script:Config.RemotePinEnc) { 'Afstandsbediening: AAN' } else { 'Afstandsbediening: UIT (vul een code in)' }
-$lblRemote.ForeColor = if ($script:Config.RemotePinEnc) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::DimGray }
-$lblPinHelp = New-Object System.Windows.Forms.Label; $lblPinHelp.Location = New-Object System.Drawing.Point(12, 56); $lblPinHelp.Size = New-Object System.Drawing.Size(820, 22); $lblPinHelp.ForeColor = [System.Drawing.Color]::DimGray
+$lblRemote.ForeColor = if ($script:Config.RemotePinEnc) { $ThGreenText } else { $ThDim }
+$lblPinHelp = New-Object System.Windows.Forms.Label; $lblPinHelp.Location = New-Object System.Drawing.Point(12, 56); $lblPinHelp.Size = New-Object System.Drawing.Size(820, 22); $lblPinHelp.ForeColor = $ThDim
 $lblPinHelp.Text = 'Kies een geheime code (minstens 6 tekens). Dezelfde code vul je één keer in op de afstandsbediening op je telefoon.'
 $grpRemote.Controls.AddRange(@((New-L 'Afstandscode:' 12 27), $txtPin, $btnPin, $lblRemote, $lblPinHelp))
 $tabObs.Controls.Add($grpRemote)
@@ -2380,8 +2393,8 @@ $btnPin.add_Click({
     if ($txtPin.Text -eq '********') { return }
     $pin = $txtPin.Text.Trim()
     if ($pin -and $pin.Length -lt 6) { [System.Windows.Forms.MessageBox]::Show('Gebruik minstens 6 tekens.', 'Afstandscode') | Out-Null; return }
-    if ($pin) { $script:Config.RemotePinEnc = ConvertFrom-SecureString (ConvertTo-SecureString $pin -AsPlainText -Force); $txtPin.Text = '********'; $lblRemote.Text = 'Afstandsbediening: AAN'; $lblRemote.ForeColor = [System.Drawing.Color]::ForestGreen }
-    else { $script:Config.RemotePinEnc = ''; $lblRemote.Text = 'Afstandsbediening: UIT (vul een code in)'; $lblRemote.ForeColor = [System.Drawing.Color]::DimGray }
+    if ($pin) { $script:Config.RemotePinEnc = ConvertFrom-SecureString (ConvertTo-SecureString $pin -AsPlainText -Force); $txtPin.Text = '********'; $lblRemote.Text = 'Afstandsbediening: AAN'; $lblRemote.ForeColor = $ThGreenText }
+    else { $script:Config.RemotePinEnc = ''; $lblRemote.Text = 'Afstandsbediening: UIT (vul een code in)'; $lblRemote.ForeColor = $ThDim }
     Save-Config; Send-RemoteStatus 'Code ingesteld'
 })
 $form.add_Shown({ $remoteTimer.Start(); if (Get-RemotePin) { Send-RemoteStatus 'Programma gestart' } })
@@ -2404,15 +2417,17 @@ $chkBuyer.add_CheckedChanged({ $script:Config.PerBuyer = $chkBuyer.Checked; Save
 $btnReprint.add_Click({
     if ($list.SelectedItems.Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Selecteer eerst een of meer regels.', 'Herprinten') | Out-Null; return }
     foreach ($it in @($list.SelectedItems)) {
-        try { Print-Label $it.Tag; $it.SubItems[4].Text = 'Herprint'; $it.ForeColor = [System.Drawing.Color]::Black }
+        try { Print-Label $it.Tag; $it.SubItems[4].Text = 'Herprint'; $it.ForeColor = $ThText }
         catch { [System.Windows.Forms.MessageBox]::Show("Herprinten mislukt: $($_.Exception.Message)", 'Fout') | Out-Null; break }
     }
 })
-$btnToken.add_Click({
+$script:ActToken = {
     if (Ask-Token) { $script:BuyerMissing = $false; $script:Running = $true; Update-StartButton; Poll }
-})
-$btnLog.add_Click({ if (-not (Test-Path $LogPath)) { Write-Log 'Logbestand aangemaakt' }; Start-Process notepad.exe $LogPath })
-$btnLogo.add_Click({
+}
+$btnToken.add_Click($script:ActToken)
+$script:ActLog = { if (-not (Test-Path $LogPath)) { Write-Log 'Logbestand aangemaakt' }; Start-Process notepad.exe $LogPath }
+$btnLog.add_Click($script:ActLog)
+$script:ActLogo = {
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = 'Kies je logo'
     $dlg.Filter = 'Afbeeldingen (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp'
@@ -2427,10 +2442,11 @@ $btnLogo.add_Click({
         if ($script:LogoImg) { [System.Windows.Forms.MessageBox]::Show('Logo ingesteld. Klik op Testlabel om te kijken hoe het eruitziet.', 'Logo') | Out-Null }
         else { [System.Windows.Forms.MessageBox]::Show('Dit bestand kon ik niet als afbeelding openen.', 'Logo') | Out-Null }
     }
-})
+}
+$btnLogo.add_Click($script:ActLogo)
 function Show-LabelSettings {
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = 'Instellingen'; $f.Size = New-Object System.Drawing.Size(560, 560)
+    $f.Text = 'Instellingen'; $f.Size = New-Object System.Drawing.Size(560, 640)
     $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $f.Font = $form.Font
 
@@ -2507,7 +2523,7 @@ function Show-LabelSettings {
         Save-Config
     }
     $bTest = New-Object System.Windows.Forms.Button
-    $bTest.Text = 'Opslaan + testlabel'; $bTest.Location = New-Object System.Drawing.Point(15, 435); $bTest.Size = New-Object System.Drawing.Size(160, 32)
+    $bTest.Text = 'Opslaan + testlabel'; $bTest.Location = New-Object System.Drawing.Point(15, 515); $bTest.Size = New-Object System.Drawing.Size(160, 32)
     $bTest.add_Click({
         & $apply
         $d = [pscustomobject]@{ OrderId = '1048576213'; Buyer = '@testkoper'; Product = 'Testlabel'; Price = ''; Time = (Get-Date) }
@@ -2516,13 +2532,24 @@ function Show-LabelSettings {
     })
     $f.Controls.Add($bTest)
     $bReset = New-Object System.Windows.Forms.Button
-    $bReset.Text = 'Standaard'; $bReset.Location = New-Object System.Drawing.Point(185, 435); $bReset.Size = New-Object System.Drawing.Size(100, 32)
+    $bReset.Text = 'Standaard'; $bReset.Location = New-Object System.Drawing.Point(185, 515); $bReset.Size = New-Object System.Drawing.Size(100, 32)
     $bReset.add_Click({ $cmb.SelectedIndex = 0; $nX.Value = 0; $nY.Value = 0; $nS.Value = 100 })
     $f.Controls.Add($bReset)
     $bOk = New-Object System.Windows.Forms.Button
-    $bOk.Text = 'Opslaan en sluiten'; $bOk.Location = New-Object System.Drawing.Point(375, 435); $bOk.Size = New-Object System.Drawing.Size(150, 32)
+    $bOk.Text = 'Opslaan en sluiten'; $bOk.Location = New-Object System.Drawing.Point(375, 515); $bOk.Size = New-Object System.Drawing.Size(150, 32)
     $bOk.add_Click({ & $apply; $f.Close() })
     $f.Controls.Add($bOk)
+    $grpX = New-Object System.Windows.Forms.GroupBox; $grpX.Text = 'Sleutel, logo en logboek'; $grpX.Location = New-Object System.Drawing.Point(15, 432); $grpX.Size = New-Object System.Drawing.Size(510, 70)
+    $x1 = New-Object System.Windows.Forms.Button; $x1.Text = 'API-sleutel wijzigen'; $x1.Location = New-Object System.Drawing.Point(10, 24); $x1.Size = New-Object System.Drawing.Size(140, 32)
+    $x1.add_Click({ & $script:ActToken })
+    $x2 = New-Object System.Windows.Forms.Button; $x2.Text = 'Logo kiezen'; $x2.Location = New-Object System.Drawing.Point(158, 24); $x2.Size = New-Object System.Drawing.Size(105, 32)
+    $x2.add_Click({ & $script:ActLogo })
+    $x3 = New-Object System.Windows.Forms.Button; $x3.Text = 'Logo weghalen'; $x3.Location = New-Object System.Drawing.Point(271, 24); $x3.Size = New-Object System.Drawing.Size(115, 32)
+    $x3.add_Click({ & $script:ActNoLogo })
+    $x4 = New-Object System.Windows.Forms.Button; $x4.Text = 'Logbestand'; $x4.Location = New-Object System.Drawing.Point(394, 24); $x4.Size = New-Object System.Drawing.Size(106, 32)
+    $x4.add_Click({ & $script:ActLog })
+    $grpX.Controls.AddRange(@($x1, $x2, $x3, $x4)); $f.Controls.Add($grpX)
+    try { Apply-FormTheme $f } catch {}
     [void]$f.ShowDialog($form)
 }
 $btnCal.add_Click({ Show-LabelSettings })
@@ -2532,11 +2559,12 @@ $btnHelp.add_Click({
     if (Test-Path $help) { Start-Process notepad.exe ('"' + $help + '"') }
     else { [System.Windows.Forms.MessageBox]::Show('Uitlegbestand niet gevonden. Het hoort in dezelfde map te staan als het programma.', 'Uitleg') | Out-Null }
 })
-$btnNoLogo.add_Click({
+$script:ActNoLogo = {
     if ($script:LogoImg) { $script:LogoImg.Dispose(); $script:LogoImg = $null }
     $script:Config.LogoPath = ''; Save-Config
     [System.Windows.Forms.MessageBox]::Show('Logo weggehaald. Stickers worden weer zonder logo geprint.', 'Logo') | Out-Null
-})
+}
+$btnNoLogo.add_Click($script:ActNoLogo)
 $form.add_FormClosing({
     param($s, $e)
     if ($script:FlashActive -and -not $script:RestartAfterClose) {
@@ -2556,13 +2584,111 @@ $form.add_Shown({
     }
     if (-not (Get-Token)) { [void](Ask-Token) }
     if (Get-Token) { $script:Running = $true; Update-StartButton; Poll }
-    else { Update-StartButton; Set-Status 'Geen API-sleutel ingesteld. Klik op "API-sleutel wijzigen".' 'fout' }
+    else { Update-StartButton; Set-Status 'Geen API-sleutel ingesteld. Ga naar Instellingen > "API-sleutel wijzigen".' 'fout' }
     $timer.Start()
 })
 
 Load-Logo
 Refresh-Buyers
 Update-StartButton
+
+# ---------- Zwart-goud thema toepassen ----------
+function Set-DarkButton($b) {
+    $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = $ThGold2; $b.FlatAppearance.BorderSize = 1
+    $b.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(55, 42, 24)
+    $b.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(80, 60, 30)
+    $b.UseVisualStyleBackColor = $false
+}
+function Apply-Theme($ctl) {
+    foreach ($c in @($ctl.Controls)) {
+        try {
+            if ($c -is [System.Windows.Forms.Button]) {
+                $special = ($c.BackColor.ToArgb() -ne [System.Drawing.SystemColors]::Control.ToArgb() -and $c.BackColor.ToArgb() -ne $ThDark.ToArgb())
+                Set-DarkButton $c
+                if (-not $special) { $c.BackColor = $ThDark; $c.ForeColor = $ThText }
+                elseif ($c.ForeColor.ToArgb() -eq [System.Drawing.SystemColors]::ControlText.ToArgb()) { $c.ForeColor = $ThText }
+            } elseif ($c -is [System.Windows.Forms.RadioButton] -and $c.Appearance -eq 'Button') {
+                $c.FlatStyle = 'Flat'; $c.FlatAppearance.BorderColor = $ThGold2; $c.UseVisualStyleBackColor = $false
+                if (-not $c.Checked) { $c.BackColor = $ThDark; $c.ForeColor = $ThText }
+            } elseif ($c -is [System.Windows.Forms.CheckBox] -or $c -is [System.Windows.Forms.RadioButton]) {
+                $c.ForeColor = $ThText
+            } elseif ($c -is [System.Windows.Forms.TextBox] -or $c -is [System.Windows.Forms.NumericUpDown]) {
+                $c.BackColor = $ThField; $c.ForeColor = $ThText; $c.BorderStyle = 'FixedSingle'
+            } elseif ($c -is [System.Windows.Forms.ComboBox]) {
+                $c.BackColor = $ThField; $c.ForeColor = $ThText; $c.FlatStyle = 'Flat'
+            } elseif ($c -is [System.Windows.Forms.ListBox]) {
+                if ($c.BackColor.ToArgb() -eq [System.Drawing.SystemColors]::Window.ToArgb()) { $c.BackColor = $ThField; $c.ForeColor = $ThText }
+            } elseif ($c -is [System.Windows.Forms.ListView]) {
+                $c.BackColor = [System.Drawing.Color]::FromArgb(16, 13, 15); $c.ForeColor = $ThText; $c.GridLines = $false; $c.BorderStyle = 'None'
+                $c.OwnerDraw = $true
+                $c.add_DrawColumnHeader({ param($s, $e)
+                    $bg = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(30, 23, 17)); $e.Graphics.FillRectangle($bg, $e.Bounds); $bg.Dispose()
+                    $pen = New-Object System.Drawing.Pen($ThLine); $e.Graphics.DrawLine($pen, $e.Bounds.Left, $e.Bounds.Bottom - 1, $e.Bounds.Right, $e.Bounds.Bottom - 1); $e.Graphics.DrawLine($pen, $e.Bounds.Right - 1, $e.Bounds.Top + 4, $e.Bounds.Right - 1, $e.Bounds.Bottom - 4); $pen.Dispose()
+                    $f = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+                    $r = New-Object System.Drawing.Rectangle(($e.Bounds.X + 6), $e.Bounds.Y, ($e.Bounds.Width - 8), $e.Bounds.Height)
+                    [System.Windows.Forms.TextRenderer]::DrawText($e.Graphics, $e.Header.Text, $f, $r, $ThGold, [System.Windows.Forms.TextFormatFlags]'VerticalCenter, Left, EndEllipsis'); $f.Dispose()
+                })
+                $c.add_DrawItem({ param($s, $e) $e.DrawDefault = $true })
+                $c.add_DrawSubItem({ param($s, $e) $e.DrawDefault = $true })
+            } elseif ($c -is [System.Windows.Forms.DataGridView]) {
+                $c.EnableHeadersVisualStyles = $false; $c.BackgroundColor = [System.Drawing.Color]::FromArgb(16, 13, 15); $c.GridColor = $ThLine; $c.BorderStyle = 'None'
+                $c.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(16, 13, 15); $c.DefaultCellStyle.ForeColor = $ThText
+                $c.DefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(70, 54, 26); $c.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
+                $c.ColumnHeadersDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 17); $c.ColumnHeadersDefaultCellStyle.ForeColor = $ThGold
+                $c.ColumnHeadersDefaultCellStyle.SelectionBackColor = [System.Drawing.Color]::FromArgb(30, 23, 17)
+                $c.ColumnHeadersDefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+                $c.RowHeadersDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 17); $c.ColumnHeadersBorderStyle = 'Single'
+            } elseif ($c -is [System.Windows.Forms.GroupBox]) {
+                $c.ForeColor = $ThGold; $c.BackColor = $ThPanel
+            } elseif ($c -is [System.Windows.Forms.Label]) {
+                $fc = $c.ForeColor.ToArgb()
+                if ($fc -eq [System.Drawing.SystemColors]::ControlText.ToArgb()) { $c.ForeColor = $ThText }
+                if ($c.BackColor.ToArgb() -eq [System.Drawing.SystemColors]::Control.ToArgb()) { $c.BackColor = [System.Drawing.Color]::Transparent }
+            } elseif ($c -is [System.Windows.Forms.TabControl]) {
+                # geen grijze Windows-tabbladen: die vervangen we door gouden knoppen
+            } elseif ($c -is [System.Windows.Forms.TabPage] -or $c -is [System.Windows.Forms.Panel] -or $c -is [System.Windows.Forms.FlowLayoutPanel]) {
+                if ($c.BackColor.ToArgb() -eq [System.Drawing.SystemColors]::Control.ToArgb() -or $c -is [System.Windows.Forms.TabPage]) { $c.BackColor = $ThBg }
+                $c.ForeColor = $ThText
+            }
+        } catch {}
+        if ($c.Controls.Count -gt 0 -and -not ($c -is [System.Windows.Forms.DataGridView]) -and -not ($c -is [System.Windows.Forms.NumericUpDown])) { Apply-Theme $c }
+    }
+}
+function Apply-FormTheme($frm) {
+    $frm.BackColor = $ThBg; $frm.ForeColor = $ThText
+    Apply-Theme $frm
+}
+
+# Tabbladen als gouden knoppen
+$script:NavButtons = @()
+function Build-Nav {
+    $tabs.Appearance = 'FlatButtons'; $tabs.ItemSize = New-Object System.Drawing.Size(0, 1); $tabs.SizeMode = 'Fixed'
+    $nav = New-Object System.Windows.Forms.FlowLayoutPanel
+    $nav.Location = New-Object System.Drawing.Point(12, 88); $nav.Size = New-Object System.Drawing.Size(($form.ClientSize.Width - 24), 34)
+    $nav.Anchor = 'Top,Left,Right'; $nav.BackColor = $ThBg; $nav.WrapContents = $false
+    $form.Controls.Add($nav)
+    $tabs.Top = 126; $tabs.Height = $tabs.Height - 34
+    foreach ($tp in $tabs.TabPages) {
+        $b = New-Object System.Windows.Forms.Button
+        $b.Text = $tp.Text; $b.AutoSize = $true; $b.Height = 30; $b.Margin = New-Object System.Windows.Forms.Padding(0, 0, 6, 0)
+        $b.Padding = New-Object System.Windows.Forms.Padding(8, 0, 8, 0)
+        $b.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
+        Set-DarkButton $b; $b.TabStop = $false; $b.Tag = $tp
+        $b.add_Click({ param($s, $e) $tabs.SelectedTab = $s.Tag })
+        $tp.add_TextChanged({ param($s, $e) foreach ($nb in $script:NavButtons) { if ($nb.Tag -eq $s) { $nb.Text = $s.Text } } })
+        $nav.Controls.Add($b); $script:NavButtons += $b
+    }
+    $tabs.add_SelectedIndexChanged({ Update-Nav })
+    Update-Nav
+}
+function Update-Nav {
+    foreach ($b in $script:NavButtons) {
+        if ($b.Tag -eq $tabs.SelectedTab) { $b.BackColor = $ThGold; $b.ForeColor = [System.Drawing.Color]::FromArgb(20, 14, 8) }
+        else { $b.BackColor = $ThDark; $b.ForeColor = $ThText }
+    }
+}
+
+try { Apply-FormTheme $form; Build-Nav; $status.BackColor = [System.Drawing.Color]::Transparent } catch { Write-Log "Thema toepassen mislukt: $_" }
 [System.Windows.Forms.Application]::Run($form)
 try { $script:InstanceMutex.ReleaseMutex() } catch {}
 if ($script:RestartAfterClose) {

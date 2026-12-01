@@ -43,7 +43,7 @@ DE KNOPPEN
   Testlabel ................ print een voorbeeldsticker
   Herprint geselecteerde ... klik eerst op een regel in de lijst, dan
                              deze knop: die sticker komt nog een keer
-  API-sleutel wijzigen ..... nieuwe Whatnot-sleutel invullen
+  Instellingen ............. ook: API-sleutel wijzigen, logo kiezen/weghalen, logbestand
   Logo kiezen / weghalen ... logo op de sticker wel of niet
   Instellingen ............. labelformaat, uitlijnen en break-woorden
   Tabblad "Kopers deze show": alle kopers van de huidige show, met de
@@ -146,9 +146,9 @@ ER GAAT IETS MIS?
 - Bovenin staat iets in ROOD: lees wat er staat, daar staat de oorzaak.
 - "Koper onbekend" op de sticker: de API-sleutel mist het vinkje
   "Klanten lezen". Maak een nieuwe sleutel aan (zie stap 3) en vul die in
-  via "API-sleutel wijzigen".
+  via Instellingen > "API-sleutel wijzigen".
 - "Whatnot weigert de sleutel": de sleutel is verlopen of fout.
-  Maak een nieuwe aan en vul die in via "API-sleutel wijzigen".
+  Maak een nieuwe aan en vul die in via Instellingen > "API-sleutel wijzigen".
 - "Printer niet gevonden" / er komt niks uit: staat de DYMO aan en is hij
   verbonden? Kies hem opnieuw bovenin en probeer "Testlabel".
 - "Geen verbinding met Whatnot": internet weg of Whatnot even traag.
@@ -179,7 +179,7 @@ EENMALIG: je API-sleutel moet ook bij de producten mogen.
       [x] Klanten lezen
       [x] Voorraad lezen      (read:inventory)
       [x] Voorraad schrijven  (write:inventory)
-  - Klik in het programma op "API-sleutel wijzigen" en plak hem.
+  - Klik in het programma op Instellingen > "API-sleutel wijzigen" en plak hem.
   - Klik in het tabblad Flashsales op "Producten verversen".
 
 ZO START JE EEN FLASHSALE
