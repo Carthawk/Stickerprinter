@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.4'
+$AppVersion = '3.5'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -967,7 +967,7 @@ foreach ($c in @(@('Product', 250, $true), @('Normaal', 85, $true), @('Flash', 8
 }
 $grid.Columns['Product'].AutoSizeMode = 'Fill'
 $grid.Columns['Flash'].DefaultCellStyle.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
-$grid.Columns['Flash'].DefaultCellStyle.ForeColor = $ThGreenTextText
+$grid.Columns['Flash'].DefaultCellStyle.ForeColor = $ThGreenText
 $grid.Columns['Flash'].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(42, 33, 18)
 
 $pnlFL.Controls.Add($grid)
@@ -1112,7 +1112,7 @@ function Update-FlashRow($r) {
     $f = Parse-UserPrice $r.Cells['Flash'].Value
     $cK = $r.Cells['Korting']; $cF = $r.Cells['Flash']
     $cK.Style.ForeColor = $ThDim; $cK.Style.Font = $null
-    $cF.Style.ForeColor = $ThGreenTextText
+    $cF.Style.ForeColor = $ThGreenText
     if ($null -eq $f) {
         $cK.Value = ''
         if ([string]$cF.Value) { $cK.Value = 'ongeldig'; $cK.Style.ForeColor = $ThRed }
