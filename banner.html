@@ -19,10 +19,10 @@ html, body { margin:0; padding:0; width:100%; height:100%; background:transparen
 canvas { position:absolute; inset:0; width:100%; height:100%; }
 .brand { position:absolute; left:0; top:0; bottom:0; width:31%; display:flex; align-items:center; gap:1.4em; padding-left:2.2em; box-sizing:border-box; }
 .brand img { height:78%; filter:drop-shadow(0 0 1.4em rgba(232,190,92,.45)); }
-.brand .t0 { font-family:'Segoe UI', Arial, sans-serif; font-size:1.15em; font-weight:800; letter-spacing:.28em; color:#bfae8e; }
+.brand .t0 { font-family:'Segoe UI', Arial, sans-serif; font-size:1.2em; font-weight:900; letter-spacing:.26em; color:#f3e6c8; text-shadow:0 .1em .35em rgba(0,0,0,.95); }
 .brand .t1 { font-size:3.8em; font-weight:900; line-height:1; letter-spacing:.04em;
   background:linear-gradient(180deg,#fff0b4,#ecc362 45%,#c4922f 62%,#fcdc8c); -webkit-background-clip:text; background-clip:text; color:transparent; }
-.brand .t2 { margin-top:.3em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.15em; font-weight:800; letter-spacing:.18em; color:#d9cbb2; }
+.brand .t2 { margin-top:.3em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.2em; font-weight:900; letter-spacing:.16em; color:#ffffff; text-shadow:0 .1em .35em rgba(0,0,0,.95); }
 .brand .t2 .dot { display:inline-block; width:.8em; height:.8em; border-radius:50%; background:#ff3b3b; box-shadow:0 0 .8em #ff3b3b; margin-right:.6em; vertical-align:middle; animation:pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity:.35; } }
 .divider { position:absolute; left:31%; top:14%; bottom:14%; width:.25em; background:linear-gradient(180deg,transparent,#c4922f,transparent); }
@@ -30,14 +30,14 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .slide { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
   opacity:0; filter:blur(1.2em); transform:scale(1.04); transition:opacity .9s ease, filter .9s ease, transform .9s ease; }
 .slide.on { opacity:1; filter:blur(0); transform:scale(1); }
-.kicker { font-family:'Segoe UI', Arial, sans-serif; font-size:1.4em; font-weight:800; letter-spacing:.32em; color:var(--acc); display:flex; align-items:center; gap:1em; }
+.kicker { font-family:'Segoe UI', Arial, sans-serif; font-size:1.45em; font-weight:900; letter-spacing:.28em; color:var(--acclight); display:flex; align-items:center; gap:1em; text-shadow:0 0 .5em rgba(0,0,0,1), 0 .1em .2em rgba(0,0,0,1); }
 .kicker:before, .kicker:after { content:''; width:4em; height:.2em; background:var(--acc); opacity:.7; }
 .head { margin-top:.25em; font-size:4.6em; font-weight:900; line-height:1.05; letter-spacing:.02em; white-space:nowrap;
   background:linear-gradient(180deg,#fff0b4,#ecc362 45%,#c4922f 62%,#fcdc8c); -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 .15em .2em rgba(0,0,0,.7)); }
 .pill { margin-top:.3em; padding:.18em 1.1em; border-radius:.5em; background:linear-gradient(180deg,#d81f1f,#a50f0f); box-shadow:0 0 1.5em rgba(216,31,31,.5), inset 0 0 0 .15em rgba(255,180,160,.5); }
 .pill .head { margin-top:0; }
-.sub { margin-top:.4em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.6em; font-weight:800; letter-spacing:.14em; color:#f1e8d8; }
+.sub { margin-top:.4em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.65em; font-weight:900; letter-spacing:.12em; color:#ffffff; text-shadow:0 0 .5em rgba(0,0,0,1), 0 .1em .2em rgba(0,0,0,1); }
 .iconbox { position:absolute; right:2.6em; top:50%; width:8.6em; height:8.6em; margin-top:-4.3em; border-radius:50%;
   display:flex; align-items:center; justify-content:center; border:.3em solid var(--acc); box-shadow:0 0 2em var(--accglow), inset 0 0 1.5em var(--accglow);
   transition:border-color 1s, box-shadow 1s; }
@@ -84,13 +84,14 @@ const ICONS = {
 };
 const stage = document.getElementById('stage'), iconbox = document.getElementById('iconbox'), glow = document.getElementById('glow'), banner = document.getElementById('banner');
 function esc(t) { return String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function lighten(h, f) { const n = parseInt(h.slice(1), 16); const m = c => Math.round(c + (255 - c) * f); return `rgb(${m(n >> 16 & 255)},${m(n >> 8 & 255)},${m(n & 255)})`; }
 function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 const slideEls = SLIDES.map(s => {
   const d = document.createElement('div'); d.className = 'slide';
   d.innerHTML = `<div class="kicker">${esc(s.kicker || '')}</div>` +
     (s.rood ? `<div class="pill"><div class="head">${esc(s.head)}</div></div>` : `<div class="head">${esc(s.head)}</div>`) +
     (s.sub ? `<div class="sub">${esc(s.sub)}</div>` : '');
-  d.style.setProperty('--acc', s.kleur || '#e8be5c'); stage.appendChild(d); return d;
+  d.style.setProperty('--acc', s.kleur || '#e8be5c'); d.style.setProperty('--acclight', lighten(s.kleur || '#e8be5c', .45)); stage.appendChild(d); return d;
 });
 const iconEls = SLIDES.map(s => { const d = document.createElement('div'); d.className = 'icon'; d.innerHTML = ICONS[s.icoon] || ICONS.ster; iconbox.appendChild(d); return d; });
 // lange teksten passend maken
