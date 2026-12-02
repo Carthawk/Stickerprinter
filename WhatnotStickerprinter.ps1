@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.9'
+$AppVersion = '3.10'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -1685,20 +1685,90 @@ function Write-ObsFiles($cur, $wait) {
 $tabQueue = New-Object System.Windows.Forms.TabPage; $tabQueue.Text = 'Wachtrij'
 [void]$tabs.TabPages.Add($tabQueue)
 
-$pnlQ = New-Object System.Windows.Forms.Panel; $pnlQ.Dock = 'Top'; $pnlQ.Height = 76
-$btnQPrev = New-Object System.Windows.Forms.Button; $btnQPrev.Text = [char]0x25C0 + ' Vorige'; $btnQPrev.Location = New-Object System.Drawing.Point(6, 7); $btnQPrev.Size = New-Object System.Drawing.Size(90, 30)
-$btnQNext = New-Object System.Windows.Forms.Button; $btnQNext.Text = 'Volgende ' + [char]0x25B6; $btnQNext.Location = New-Object System.Drawing.Point(102, 7); $btnQNext.Size = New-Object System.Drawing.Size(120, 30)
-$btnQNext.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
-$btnQBig = New-Object System.Windows.Forms.Button; $btnQBig.Text = 'Groot scherm openen'; $btnQBig.Location = New-Object System.Drawing.Point(230, 7); $btnQBig.Size = New-Object System.Drawing.Size(150, 30)
-$btnQClear = New-Object System.Windows.Forms.Button; $btnQClear.Text = 'Wachtrij leegmaken'; $btnQClear.Location = New-Object System.Drawing.Point(388, 7); $btnQClear.Size = New-Object System.Drawing.Size(140, 30)
-$chkQKeys = New-Object System.Windows.Forms.CheckBox; $chkQKeys.Text = 'Clicker werkt altijd (Page Up / Page Down)'; $chkQKeys.Location = New-Object System.Drawing.Point(540, 12); $chkQKeys.AutoSize = $true
-$chkQKeys.Checked = [bool]$script:Config.QueueHotkeys
-$chkQPrint = New-Object System.Windows.Forms.CheckBox; $chkQPrint.Text = "Label pas printen bij 'Volgende' (niet meteen bij de verkoop)"; $chkQPrint.Location = New-Object System.Drawing.Point(8, 46); $chkQPrint.AutoSize = $true
+# ---- Kaart 'NU AAN DE BEURT' met grote knoppen ----
+$fQHdr  = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$fQName = New-Object System.Drawing.Font('Segoe UI', 19, [System.Drawing.FontStyle]::Bold)
+$fQItem = New-Object System.Drawing.Font('Segoe UI', 10.5)
+$pnlQWrap = New-Object System.Windows.Forms.Panel; $pnlQWrap.Dock = 'Top'; $pnlQWrap.Padding = New-Object System.Windows.Forms.Padding(10, 10, 10, 6)
+$pnlQWrap.BackColor = $ThBg
+$pnlQCard = New-Object System.Windows.Forms.Panel; $pnlQCard.Dock = 'Fill'; $pnlQCard.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 16)
+$pnlQCard.Padding = New-Object System.Windows.Forms.Padding(16, 10, 12, 10)
+$pnlQCard.add_Paint({ param($s, $e)
+    $pen = New-Object System.Drawing.Pen($ThGold, 2); $e.Graphics.DrawRectangle($pen, 1, 1, $s.Width - 3, $s.Height - 3); $pen.Dispose()
+    $br = New-Object System.Drawing.SolidBrush($ThGold); $e.Graphics.FillRectangle($br, 1, 1, 6, $s.Height - 3); $br.Dispose()
+})
+$pnlQCard.add_Resize({ $this.Invalidate() })
+$flQBtns = New-Object System.Windows.Forms.FlowLayoutPanel; $flQBtns.Dock = 'Right'; $flQBtns.AutoSize = $true; $flQBtns.WrapContents = $false
+$flQBtns.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 16)
+$btnQPrev = New-Object System.Windows.Forms.Button; $btnQPrev.Text = [char]0x25C0 + '  Vorige'; $btnQPrev.AutoSize = $true
+$btnQPrev.Font = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
+$btnQNext = New-Object System.Windows.Forms.Button; $btnQNext.Text = 'VOLGENDE  ' + [char]0x25B6; $btnQNext.AutoSize = $true
+$btnQNext.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+$btnQNext.BackColor = $ThGold; $btnQNext.ForeColor = [System.Drawing.Color]::FromArgb(24, 16, 8)
+$hQBtn = [int]([Math]::Max(58, $fQName.Height * 1.75))
+$btnQPrev.MinimumSize = New-Object System.Drawing.Size(([int]($hQBtn * 1.9)), $hQBtn)
+$btnQNext.MinimumSize = New-Object System.Drawing.Size(([int]($hQBtn * 3.3)), $hQBtn)
+$btnQPrev.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 0); $btnQNext.Margin = New-Object System.Windows.Forms.Padding(0)
+$flQBtns.Controls.AddRange(@($btnQPrev, $btnQNext))
+$lblQHdr = New-Object System.Windows.Forms.Label; $lblQHdr.Dock = 'Top'; $lblQHdr.AutoSize = $false; $lblQHdr.Height = $fQHdr.Height + 4
+$lblQHdr.Font = $fQHdr; $lblQHdr.ForeColor = $ThGold; $lblQHdr.Text = 'NU AAN DE BEURT'
+$lblQName = New-Object System.Windows.Forms.Label; $lblQName.Dock = 'Top'; $lblQName.AutoSize = $false; $lblQName.Height = $fQName.Height + 4; $lblQName.AutoEllipsis = $true
+$lblQName.Font = $fQName; $lblQName.ForeColor = [System.Drawing.Color]::White
+$lblQItems = New-Object System.Windows.Forms.Label; $lblQItems.Dock = 'Fill'; $lblQItems.AutoEllipsis = $true
+$lblQItems.Font = $fQItem; $lblQItems.ForeColor = [System.Drawing.Color]::FromArgb(255, 226, 160)
+$pnlQText = New-Object System.Windows.Forms.Panel; $pnlQText.Dock = 'Fill'; $pnlQText.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 16)
+$pnlQText.Controls.Add($lblQItems); $pnlQText.Controls.Add($lblQName); $pnlQText.Controls.Add($lblQHdr)
+$pnlQCard.Controls.Add($pnlQText); $pnlQCard.Controls.Add($flQBtns)
+$pnlQWrap.Controls.Add($pnlQCard)
+$hCard = [int]([Math]::Max($hQBtn, ($lblQHdr.Height + $lblQName.Height + 2 * $fQItem.Height + 4)) + 20)
+$pnlQWrap.Height = $hCard + 16
+$flQBtns.Padding = New-Object System.Windows.Forms.Padding(0, ([int][Math]::Max(0, ($hCard - 20 - $hQBtn) / 2)), 0, 0)
+# compat: oude naam
+$lblQNow = $lblQName
+
+# ---- Kopje 'DAARNA' ----
+$lblQNextHdr = New-Object System.Windows.Forms.Label; $lblQNextHdr.Dock = 'Top'; $lblQNextHdr.AutoSize = $false
+$lblQNextHdr.Height = $fQHdr.Height + 12; $lblQNextHdr.Font = $fQHdr; $lblQNextHdr.ForeColor = $ThGold
+$lblQNextHdr.Padding = New-Object System.Windows.Forms.Padding(12, 4, 0, 0); $lblQNextHdr.Text = 'DAARNA'
+
+# ---- Lijst ----
+$pnlQList = New-Object System.Windows.Forms.Panel; $pnlQList.Dock = 'Fill'; $pnlQList.Padding = New-Object System.Windows.Forms.Padding(10, 0, 10, 4); $pnlQList.BackColor = $ThBg
+$listQ = New-Object System.Windows.Forms.ListView
+$listQ.View = 'Details'; $listQ.FullRowSelect = $true; $listQ.GridLines = $false; $listQ.Dock = 'Fill'; $listQ.HeaderStyle = 'Nonclickable'
+$listQ.Font = New-Object System.Drawing.Font('Segoe UI', 11)
+$imgQ = New-Object System.Windows.Forms.ImageList; $imgQ.ImageSize = New-Object System.Drawing.Size(1, ([int]($listQ.Font.Height * 1.7))); $listQ.SmallImageList = $imgQ
+[void]$listQ.Columns.Add('Nr', 50); [void]$listQ.Columns.Add('Koper', 220); [void]$listQ.Columns.Add('Gekocht', 400); [void]$listQ.Columns.Add('Sinds', 80)
+function Fit-QueueColumns {
+    try {
+        $w = $listQ.ClientSize.Width - $listQ.Columns[0].Width - $listQ.Columns[1].Width - $listQ.Columns[3].Width - 2
+        if ($w -gt 120) { $listQ.Columns[2].Width = $w }
+    } catch {}
+}
+$listQ.add_Resize({ Fit-QueueColumns })
+$pnlQList.Controls.Add($listQ)
+
+# ---- Onderbalk: opties en extra knoppen ----
+$flQOpt = New-Object System.Windows.Forms.FlowLayoutPanel; $flQOpt.Dock = 'Bottom'; $flQOpt.AutoSize = $true; $flQOpt.WrapContents = $true
+$flQOpt.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 8); $flQOpt.BackColor = $ThPanel
+$flQOpt.add_Paint({ param($s, $e) $pen = New-Object System.Drawing.Pen($ThLine); $e.Graphics.DrawLine($pen, 0, 0, $s.Width, 0); $pen.Dispose() })
+function New-QSmallBtn([string]$t) {
+    $b = New-Object System.Windows.Forms.Button; $b.Text = $t; $b.AutoSize = $true
+    $b.Padding = New-Object System.Windows.Forms.Padding(8, 2, 8, 2); $b.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
+    return $b
+}
+$btnQBig = New-QSmallBtn 'Groot scherm openen'
+$btnQLabel = New-QSmallBtn 'Label nu-klant opnieuw'
+$btnQClear = New-QSmallBtn 'Wachtrij leegmaken'
+$btnQOverlay = New-QSmallBtn 'Map met overlay'
+$chkQPrint = New-Object System.Windows.Forms.CheckBox; $chkQPrint.Text = "Label pas printen bij 'Volgende'"; $chkQPrint.AutoSize = $true
 $chkQPrint.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold)
 $chkQPrint.Checked = ($script:Config.PrintMode -eq 'queue')
-$btnQLabel = New-Object System.Windows.Forms.Button; $btnQLabel.Text = 'Label nu-klant opnieuw'; $btnQLabel.Location = New-Object System.Drawing.Point(540, 40); $btnQLabel.Size = New-Object System.Drawing.Size(170, 28)
-$btnQOverlay = New-Object System.Windows.Forms.Button; $btnQOverlay.Text = 'Map met overlay'; $btnQOverlay.Location = New-Object System.Drawing.Point(716, 40); $btnQOverlay.Size = New-Object System.Drawing.Size(130, 28)
-$pnlQ.Controls.AddRange(@($btnQPrev, $btnQNext, $btnQBig, $btnQClear, $chkQKeys, $chkQPrint, $btnQLabel, $btnQOverlay))
+$chkQKeys = New-Object System.Windows.Forms.CheckBox; $chkQKeys.Text = 'Clicker werkt altijd (Page Up / Page Down)'; $chkQKeys.AutoSize = $true
+$chkQKeys.Checked = [bool]$script:Config.QueueHotkeys
+$chkQPrint.Margin = New-Object System.Windows.Forms.Padding(16, 6, 12, 0); $chkQKeys.Margin = New-Object System.Windows.Forms.Padding(0, 6, 0, 0)
+$flQOpt.Controls.AddRange(@($btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys))
+$tipQ = New-Object System.Windows.Forms.ToolTip
+$tipQ.SetToolTip($chkQPrint, 'Aan: de sticker komt pas uit de printer als die koper aan de beurt is (Volgende of clicker). Uit: meteen bij elke verkoop.')
 $chkQPrint.add_CheckedChanged({
     $script:Config.PrintMode = $(if ($chkQPrint.Checked) { 'queue' } else { 'sale' }); Save-Config
     if ($chkQPrint.Checked) { [System.Windows.Forms.MessageBox]::Show("Vanaf nu komt het label pas uit de printer als je op 'Volgende' drukt (of de clicker gebruikt).`n`nVerkopen die al in de wachtrij staan, krijgen geen label bij 'Volgende'. Gebruik daarvoor 'Label nu-klant opnieuw'.", 'Labels') | Out-Null }
@@ -1706,15 +1776,7 @@ $chkQPrint.add_CheckedChanged({
 $btnQLabel.add_Click({ $c = Get-QueueCurrent; if ($c) { Print-QueueEntry $c $true; Save-Queue } else { [System.Windows.Forms.MessageBox]::Show('Er is nu niemand aan de beurt.', 'Label') | Out-Null } })
 $btnQOverlay.add_Click({ Ensure-Overlay; Start-Process explorer.exe ('"' + (Join-Path $PSScriptRoot 'OBS') + '"') })
 
-$lblQNow = New-Object System.Windows.Forms.Label; $lblQNow.Dock = 'Top'; $lblQNow.Height = 70
-$lblQNow.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
-$lblQNow.ForeColor = [System.Drawing.Color]::FromArgb(150, 105, 20); $lblQNow.Padding = New-Object System.Windows.Forms.Padding(6, 4, 6, 4)
-
-$listQ = New-Object System.Windows.Forms.ListView
-$listQ.View = 'Details'; $listQ.FullRowSelect = $true; $listQ.GridLines = $true; $listQ.Dock = 'Fill'
-$listQ.Font = New-Object System.Drawing.Font('Segoe UI', 10.5)
-[void]$listQ.Columns.Add('#', 40); [void]$listQ.Columns.Add('Koper', 200); [void]$listQ.Columns.Add('Gekocht', 470); [void]$listQ.Columns.Add('Sinds', 80)
-$tabQueue.Controls.Add($listQ); $tabQueue.Controls.Add($lblQNow); $tabQueue.Controls.Add($pnlQ)
+$tabQueue.Controls.Add($pnlQList); $tabQueue.Controls.Add($lblQNextHdr); $tabQueue.Controls.Add($pnlQWrap); $tabQueue.Controls.Add($flQOpt)
 
 # --- groot scherm ---
 $script:BigForm = $null
@@ -2089,8 +2151,9 @@ function Refresh-Queue {
     try {
         $cur = Get-QueueCurrent
         $wait = Get-QueueWaiting
-        if ($cur) { $lblQNow.Text = "NU: $($cur.Buyer)`r`n" + (@($cur.Items) -join '  |  ') }
-        else { $lblQNow.Text = "Niemand aan de beurt.`r`nBetaalde verkopen komen hier vanzelf binnen." }
+        if ($cur) { $lblQName.Text = [string]$cur.Buyer; $lblQName.ForeColor = [System.Drawing.Color]::White; $lblQItems.Text = (@($cur.Items) -join '   ' + [char]0x2022 + '   ') }
+        else { $lblQName.Text = 'Niemand aan de beurt'; $lblQName.ForeColor = $ThDim; $lblQItems.Text = 'Betaalde verkopen komen hier vanzelf binnen.' }
+        $lblQNextHdr.Text = 'DAARNA  (' + ($wait | Measure-Object).Count + ')'
         $listQ.BeginUpdate(); $listQ.Items.Clear()
         $n = 1
         foreach ($q in $wait) {
@@ -2101,7 +2164,7 @@ function Refresh-Queue {
             [void]$it.SubItems.Add($t)
             [void]$listQ.Items.Add($it); $n++
         }
-        $listQ.EndUpdate()
+        $listQ.EndUpdate(); Fit-QueueColumns
         $tabQueue.Text = "Wachtrij ($($wait.Count))"
         if ($script:BigForm -and -not $script:BigForm.IsDisposed) { $script:BigForm.Invalidate() }
         Write-ObsFiles $cur $wait
@@ -2844,6 +2907,14 @@ function Update-Nav {
 }
 
 try { Apply-FormTheme $form; Build-Nav; $status.BackColor = [System.Drawing.Color]::Transparent } catch { Write-Log "Thema toepassen mislukt: $_" }
+try {
+    # witte rand van de tabbladen wegknippen
+    $tabs.Region = New-Object System.Drawing.Region($tabs.DisplayRectangle)
+    $tabs.add_Resize({ try { $tabs.Region = New-Object System.Drawing.Region($tabs.DisplayRectangle) } catch {} })
+    $btnQNext.FlatAppearance.BorderColor = $ThGold
+    $btnQNext.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(246, 210, 125)
+    $btnQNext.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(205, 160, 70)
+} catch { Write-Log "Opmaak afronden mislukt: $_" }
 [System.Windows.Forms.Application]::Run($form)
 try { $script:InstanceMutex.ReleaseMutex() } catch {}
 if ($script:RestartAfterClose) {

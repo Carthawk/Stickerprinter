@@ -136,8 +136,6 @@ WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
   Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
   Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
   hit counter).
-- (Los paneel, niet nodig) In de map OBS staat ook wachtrij_overlay.html,
-  te gebruiken als losse Browser-bron van 420 x 560.
 - Tabblad Wachtrij > vinkje "Label pas printen bij 'Volgende'": dan komt de
   sticker pas uit de printer als die koper aan de beurt is (knop Volgende of
   de clicker). "Label nu-klant opnieuw" print de sticker van de huidige koper
