@@ -151,13 +151,17 @@ function renderQueue(d) {
   }
 }
 // De tool schrijft wachtrij_data.js naast deze banner; elke seconde opnieuw inlezen
+// (OBS opent lokale bestanden als http://absolute/..., een browser als file:///...)
+let qQuery = true;
 function poll() {
   const old = document.getElementById('qdata'); if (old) old.remove();
-  const sc = document.createElement('script'); sc.id = 'qdata'; sc.src = 'wachtrij_data.js?t=' + Date.now();
+  const sc = document.createElement('script'); sc.id = 'qdata';
+  sc.src = 'wachtrij_data.js' + (qQuery ? '?t=' + Date.now() : '');
   sc.onload = () => { try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  sc.onerror = () => { if (!window.WACHTRIJ) qQuery = !qQuery; };
   document.body.appendChild(sc);
 }
-if (WACHTRIJ_TONEN && location.protocol === 'file:') { poll(); setInterval(poll, 1000); }
+if (WACHTRIJ_TONEN && !/github\.io$/i.test(location.hostname)) { poll(); setInterval(poll, 1000); }
 // sterretjes
 const cv = document.getElementById('stars'), cx = cv.getContext('2d'); let stars = [];
 function size() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; stars = Array.from({ length: Math.round(cv.width / 9) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.3 + .3, p: Math.random() * 6.3, s: .4 + Math.random() * 1.2 })); fit(); }
