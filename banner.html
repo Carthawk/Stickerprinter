@@ -45,6 +45,11 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .icon.on { opacity:1; }
 .icon svg { width:100%; height:100%; stroke:var(--acc); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .icon img { width:100%; height:100%; }
+.slide.q .head { font-family:'Segoe UI', Arial, sans-serif; font-size:4.4em; letter-spacing:.01em; }
+.slide.q .sub { font-size:1.5em; letter-spacing:.06em; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.slide.q .sub b { color:var(--acclight); }
+.slide.q.pop .head { animation:qpop .9s ease; }
+@keyframes qpop { 0% { transform:scale(.85); filter:drop-shadow(0 0 0 rgba(232,190,92,0)) brightness(1); } 45% { transform:scale(1.08); filter:drop-shadow(0 0 1.2em rgba(255,215,120,.95)) brightness(1.35); } 100% { transform:scale(1); } }
 </style>
 </head>
 <body>
@@ -66,6 +71,14 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
    icoon: 'agenda', 'shop', 'instagram', 'cadeau', 'ster', 'euro'
    kleur: kleur van het kopje en het icoon                        */
 const SECONDEN_PER_SLIDE = 7;
+/* WACHTRIJ IN DE BANNER (gegevens komen uit de tool)
+   WACHTRIJ_TONEN: true = wachtrij komt in de banner zodra er iemand aan de beurt is
+   WACHTRIJ_TUSSENDOOR: true = na elke reclame-slide weer de wachtrij (false = 1x per rondje)
+   AANTAL_DAARNA: hoeveel namen achter 'DAARNA'                               */
+const WACHTRIJ_TONEN = true;
+const SECONDEN_WACHTRIJ = 14;   // hoe lang de wachtrij blijft staan (andere slides: SECONDEN_PER_SLIDE)
+const WACHTRIJ_TUSSENDOOR = true;
+const AANTAL_DAARNA = 3;
 const SLIDES = [
   { kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
   { kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', icoon: 'cadeau', kleur: '#ff6b5a' },
@@ -80,7 +93,8 @@ const ICONS = {
   cadeau: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 0 6-1.5S14 5 12 9z"/></svg>',
   ster: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
   euro: '<svg viewBox="0 0 24 24"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10.5h9M4 13.5h9"/></svg>',
-  instagram: '<img src="' + IG + '" alt="">'
+  instagram: '<img src="' + IG + '" alt="">',
+  wachtrij: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.2 5 2.4 5 5.3"/></svg>'
 };
 const stage = document.getElementById('stage'), iconbox = document.getElementById('iconbox'), glow = document.getElementById('glow'), banner = document.getElementById('banner');
 function esc(t) { return String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
@@ -98,15 +112,52 @@ const iconEls = SLIDES.map(s => { const d = document.createElement('div'); d.cla
 function fit() {
   slideEls.forEach(d => { d.querySelectorAll('.head').forEach(h => { h.style.fontSize = ''; let fs = 4.6; while (h.scrollWidth > stage.clientWidth * 0.98 && fs > 2.4) { fs -= 0.2; h.style.fontSize = fs + 'em'; } }); });
 }
-let i = -1;
-function next() {
-  i = (i + 1) % SLIDES.length; const s = SLIDES[i];
-  slideEls.forEach((d, k) => d.classList.toggle('on', k === i)); iconEls.forEach((d, k) => d.classList.toggle('on', k === i));
-  const acc = s.kleur || '#e8be5c';
+// --- wachtrij-slide (wordt gevuld door wachtrij_data.js van de tool) ---
+const Q = { kicker: 'NU AAN DE BEURT', icoon: 'wachtrij', kleur: '#e8be5c' };
+const qEl = document.createElement('div'); qEl.className = 'slide q';
+qEl.style.setProperty('--acc', Q.kleur); qEl.style.setProperty('--acclight', lighten(Q.kleur, .45));
+qEl.innerHTML = '<div class="kicker">' + Q.kicker + '</div><div class="head" id="qname"></div><div class="sub" id="qnext"></div>';
+stage.appendChild(qEl); slideEls.push(qEl);
+const qIcon = document.createElement('div'); qIcon.className = 'icon'; qIcon.innerHTML = ICONS.wachtrij; iconbox.appendChild(qIcon); iconEls.push(qIcon);
+const QI = slideEls.length - 1;
+let qActive = false, qKey = null, cur = -1, promo = -1, timer = null;
+function show(k, acc) {
+  cur = k;
+  slideEls.forEach((d, n) => d.classList.toggle('on', n === k)); iconEls.forEach((d, n) => d.classList.toggle('on', n === k));
   banner.style.setProperty('--acc', acc); banner.style.setProperty('--accglow', hexA(acc, .35));
   iconbox.style.setProperty('--acc', acc);
   glow.style.background = `radial-gradient(ellipse 55% 140% at 62% 50%, ${hexA(acc, .16)}, transparent 70%), linear-gradient(90deg, transparent 60%, ${hexA(acc, .12)})`;
 }
+function next() {
+  clearTimeout(timer);
+  if (qActive && cur !== QI && (WACHTRIJ_TUSSENDOOR || promo === SLIDES.length - 1 || cur === -1)) { show(QI, Q.kleur); }
+  else { promo = (promo + 1) % SLIDES.length; show(promo, SLIDES[promo].kleur || '#e8be5c'); }
+  timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000);
+}
+function renderQueue(d) {
+  const now = d && d.now;
+  if (!WACHTRIJ_TONEN || !now) { qActive = false; qKey = ''; if (cur === QI) next(); return; }
+  qActive = true;
+  document.getElementById('qname').textContent = now.buyer;
+  const wait = d.next || [];
+  let t = wait.slice(0, AANTAL_DAARNA).map(w => esc(w.buyer)).join(' &bull; ');
+  if (wait.length > AANTAL_DAARNA) t += ' &nbsp;+' + (wait.length - AANTAL_DAARNA);
+  document.getElementById('qnext').innerHTML = wait.length ? '<b>DAARNA:</b> ' + t : 'NOG NIEMAND IN DE WACHTRIJ';
+  fit();
+  const key = now.buyer + '|' + now.since;
+  if (key !== qKey) {
+    const first = qKey === null; qKey = key;
+    if (!first) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); clearTimeout(timer); timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000); }
+  }
+}
+// De tool schrijft wachtrij_data.js naast deze banner; elke seconde opnieuw inlezen
+function poll() {
+  const old = document.getElementById('qdata'); if (old) old.remove();
+  const sc = document.createElement('script'); sc.id = 'qdata'; sc.src = 'wachtrij_data.js?t=' + Date.now();
+  sc.onload = () => { try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  document.body.appendChild(sc);
+}
+if (WACHTRIJ_TONEN && location.protocol === 'file:') { poll(); setInterval(poll, 1000); }
 // sterretjes
 const cv = document.getElementById('stars'), cx = cv.getContext('2d'); let stars = [];
 function size() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; stars = Array.from({ length: Math.round(cv.width / 9) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.3 + .3, p: Math.random() * 6.3, s: .4 + Math.random() * 1.2 })); fit(); }
@@ -114,7 +165,6 @@ function draw(t) { cx.clearRect(0, 0, cv.width, cv.height); for (const s of star
 window.addEventListener('resize', size);
 document.fonts && document.fonts.ready.then(fit);
 size(); next(); requestAnimationFrame(draw);
-setInterval(next, SECONDEN_PER_SLIDE * 1000);
 </script>
 </body>
 </html>

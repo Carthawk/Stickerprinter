@@ -127,6 +127,22 @@ AFSTANDSBEDIENING (voor Dennis)
 - "Vorige banner terug(zetten)" zet de banner van daarvoor weer in beeld.
   Nog een keer drukken wisselt weer terug.
 
+WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
+- De wachtrij staat vanzelf in de horizontale banner (vanaf versie 3.9):
+  "NU AAN DE BEURT @naam" met eronder "DAARNA: ..." (de volgende 3 kopers).
+  Hij wisselt af met de gewone banner-teksten. Bij "Volgende" springt de
+  banner meteen naar de nieuwe koper en licht de naam goud op.
+  Niemand in de wachtrij = alleen de gewone banner-teksten.
+  Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
+  Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
+  hit counter).
+- (Los paneel, niet nodig) In de map OBS staat ook wachtrij_overlay.html,
+  te gebruiken als losse Browser-bron van 420 x 560.
+- Tabblad Wachtrij > vinkje "Label pas printen bij 'Volgende'": dan komt de
+  sticker pas uit de printer als die koper aan de beurt is (knop Volgende of
+  de clicker). "Label nu-klant opnieuw" print de sticker van de huidige koper
+  nog een keer. Vinkje uit = weer meteen printen bij elke verkoop.
+
 UPDATES
 - Het programma kijkt zelf elke 5 minuten of er een nieuwe versie is.
 - Is die er, dan verschijnt rechtsboven een GOUDEN knop
