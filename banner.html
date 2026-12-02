@@ -49,6 +49,40 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .slide.q .sub { font-size:1.5em; letter-spacing:.06em; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .slide.q .sub b { color:var(--acclight); }
 .slide.q.pop .head { animation:qpop .9s ease; }
+/* ===== EFFECT BIJ EEN NIEUWE AANKOOP ===== */
+.banner.shake { animation:shake .6s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake { 10%,90% { transform:translate(calc(-50% - .15em),-50%); } 20%,80% { transform:translate(calc(-50% + .35em),calc(-50% + .1em)); } 30%,50%,70% { transform:translate(calc(-50% - .7em),calc(-50% - .15em)); } 40%,60% { transform:translate(calc(-50% + .7em),calc(-50% + .15em)); } }
+.boom { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; opacity:0; overflow:hidden; border-radius:1.6em; }
+.boom.go { animation:boomvis var(--dur) ease forwards; }
+@keyframes boomvis { 0% { opacity:0; } 3% { opacity:1; } 90% { opacity:1; } 100% { opacity:0; } }
+.boom .bg { position:absolute; inset:0; background:radial-gradient(ellipse 55% 170% at 50% 50%, rgba(255,205,100,.55), rgba(60,36,8,.92) 55%, #0b0809 85%) #0b0809; box-shadow:inset 0 0 0 .35em #ffd77a, inset 0 0 2.5em rgba(255,215,120,.6); }
+.boom .rays { position:absolute; left:50%; top:50%; width:150em; height:150em; margin:-75em 0 0 -75em; opacity:0;
+  background:repeating-conic-gradient(from 0deg, rgba(255,226,140,.22) 0deg 5deg, transparent 5deg 15deg); }
+.boom.go .rays { animation:rays var(--dur) linear forwards; }
+@keyframes rays { 0% { opacity:0; transform:rotate(0deg) scale(.6); } 8% { opacity:1; transform:rotate(4deg) scale(1); } 85% { opacity:.9; } 100% { opacity:0; transform:rotate(45deg) scale(1); } }
+.boom .ring { position:absolute; left:50%; top:50%; width:12em; height:12em; margin:-6em 0 0 -6em; border-radius:50%; border:.7em solid #fff1c0; box-shadow:0 0 2em #ffd77a; opacity:0; }
+.boom.go .ring { animation:ring 1.1s cubic-bezier(.1,.6,.3,1) forwards; }
+.boom.go .ring.r2 { animation-delay:.2s; border-color:#e8be5c; }
+@keyframes ring { 0% { transform:scale(.1); opacity:1; } 100% { transform:scale(9); opacity:0; } }
+.boom .flash { position:absolute; inset:0; background:#fff; opacity:0; }
+.boom.go .flash { animation:flash .7s ease-out forwards; }
+@keyframes flash { 0% { opacity:.95; } 100% { opacity:0; } }
+.boom .shine { position:absolute; top:-20%; bottom:-20%; width:18%; left:-30%; background:linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform:skewX(-20deg); }
+.boom.go .shine { animation:shine 1.4s ease-in-out .5s 2; }
+@keyframes shine { 0% { left:-30%; } 100% { left:120%; } }
+.boom .k { position:relative; font-family:'Segoe UI', Arial, sans-serif; font-size:1.75em; font-weight:900; letter-spacing:.38em; padding:.12em .5em .12em .88em; border-radius:.4em;
+  color:#1a1108; background:linear-gradient(180deg,#fff3c4,#e8be5c 60%,#c4922f); box-shadow:0 0 1.6em rgba(255,215,120,.9); transform:scale(0); }
+.boom.go .k { animation:kin .5s cubic-bezier(.2,1.7,.4,1) .08s forwards, kpulse .9s ease-in-out 1s infinite; }
+@keyframes kin { to { transform:scale(1); } }
+@keyframes kpulse { 50% { transform:scale(1.07); box-shadow:0 0 2.6em rgba(255,225,140,1); } }
+.boom .n { position:relative; margin-top:.12em; font-family:'Segoe UI', Arial, sans-serif; font-size:5.2em; font-weight:900; line-height:1.05; white-space:nowrap;
+  color:#fff; text-shadow:0 0 .25em #ffcf6a, 0 0 .6em rgba(255,190,80,.9), 0 .08em .1em #000; opacity:0; transform:scale(3); }
+.boom.go .n { animation:slam .55s cubic-bezier(.2,.9,.3,1.25) .3s forwards; }
+@keyframes slam { 0% { opacity:0; transform:scale(3.2); filter:blur(.4em); } 70% { opacity:1; transform:scale(.93); filter:blur(0); } 100% { opacity:1; transform:scale(1); } }
+.boom .it { position:relative; margin-top:.15em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.55em; font-weight:800; letter-spacing:.06em; color:#ffe7a8; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; text-shadow:0 .1em .3em #000; opacity:0; }
+.boom.go .it { animation:itin .5s ease .85s forwards; }
+@keyframes itin { from { opacity:0; transform:translateY(.6em); } to { opacity:1; transform:none; } }
+#fx { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; }
 @keyframes qpop { 0% { transform:scale(.85); filter:drop-shadow(0 0 0 rgba(232,190,92,0)) brightness(1); } 45% { transform:scale(1.08); filter:drop-shadow(0 0 1.2em rgba(255,215,120,.95)) brightness(1.35); } 100% { transform:scale(1); } }
 </style>
 </head>
@@ -63,6 +97,9 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
   <div class="divider"></div>
   <div class="stage" id="stage"></div>
   <div class="iconbox" id="iconbox"></div>
+  <div class="boom" id="boom"><div class="bg"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div><div class="shine"></div><div class="flash"></div>
+    <div class="k">NIEUWE AANKOOP!</div><div class="n" id="boomName"></div><div class="it" id="boomItems"></div></div>
+  <canvas id="fx"></canvas>
 </div>
 <script>
 /* ============ HIER PAS JE DE BANNER AAN ============
@@ -79,6 +116,11 @@ const WACHTRIJ_TONEN = true;
 const SECONDEN_WACHTRIJ = 14;   // hoe lang de wachtrij blijft staan (andere slides: SECONDEN_PER_SLIDE)
 const WACHTRIJ_TUSSENDOOR = true;
 const AANTAL_DAARNA = 3;
+/* EFFECT BIJ EEN NIEUWE AANKOOP: flits, schokgolf, vonken en de naam van de koper
+   EFFECT_NIEUWE_AANKOOP: true = aan, false = uit
+   EFFECT_SECONDEN: hoe lang het effect in beeld blijft                          */
+const EFFECT_NIEUWE_AANKOOP = true;
+const EFFECT_SECONDEN = 5;
 const SLIDES = [
   { kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
   { kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', icoon: 'cadeau', kleur: '#ff6b5a' },
@@ -120,7 +162,7 @@ qEl.innerHTML = '<div class="kicker">' + Q.kicker + '</div><div class="head" id=
 stage.appendChild(qEl); slideEls.push(qEl);
 const qIcon = document.createElement('div'); qIcon.className = 'icon'; qIcon.innerHTML = ICONS.wachtrij; iconbox.appendChild(qIcon); iconEls.push(qIcon);
 const QI = slideEls.length - 1;
-let qActive = false, qKey = null, cur = -1, promo = -1, timer = null;
+let qActive = false, qKey = null, cur = -1, promo = -1, timer = null, boomUntil = 0;
 function show(k, acc) {
   cur = k;
   slideEls.forEach((d, n) => d.classList.toggle('on', n === k)); iconEls.forEach((d, n) => d.classList.toggle('on', n === k));
@@ -135,20 +177,89 @@ function next() {
   timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000);
 }
 function renderQueue(d) {
-  const now = d && d.now;
+  let now = d && d.now, wait = (d && d.next) || [], kick = 'NU AAN DE BEURT';
+  // nog niemand 'bezig' (label komt bij Volgende)? Dan de eerste in de rij tonen
+  if (!now && wait.length) { now = wait[0]; wait = wait.slice(1); kick = 'ZO AAN DE BEURT'; }
   if (!WACHTRIJ_TONEN || !now) { qActive = false; qKey = ''; if (cur === QI) next(); return; }
   qActive = true;
+  qEl.querySelector('.kicker').textContent = kick;
   document.getElementById('qname').textContent = now.buyer;
-  const wait = d.next || [];
   let t = wait.slice(0, AANTAL_DAARNA).map(w => esc(w.buyer)).join(' &bull; ');
   if (wait.length > AANTAL_DAARNA) t += ' &nbsp;+' + (wait.length - AANTAL_DAARNA);
   document.getElementById('qnext').innerHTML = wait.length ? '<b>DAARNA:</b> ' + t : 'NOG NIEMAND IN DE WACHTRIJ';
   fit();
-  const key = now.buyer + '|' + now.since;
+  const key = now.buyer + '|' + (now.since || 'wacht');
   if (key !== qKey) {
     const first = qKey === null; qKey = key;
-    if (!first) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); clearTimeout(timer); timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000); }
+    if (!first && Date.now() > boomUntil) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); clearTimeout(timer); timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000); }
   }
+}
+// ---------- effect bij een nieuwe aankoop ----------
+const boom = document.getElementById('boom'), fx = document.getElementById('fx'), fxc = fx.getContext('2d');
+let parts = [], fxOn = false;
+function burst() {
+  fx.width = fx.clientWidth; fx.height = fx.clientHeight;
+  const W = fx.width, H = fx.height, cx0 = W / 2, cy0 = H / 2, cols = ['#fff6d6', '#ffe08a', '#e8be5c', '#c4922f', '#ffffff', '#ff6b5a'];
+  for (let k = 0; k < 220; k++) {           // explosie vanuit het midden
+    const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 11) * W / 1080;
+    parts.push({ x: cx0, y: cy0, vx: Math.cos(a) * v * 1.6, vy: Math.sin(a) * v * .55, g: .06 * W / 1080, r: (1 + Math.random() * 2.6) * W / 1080, c: cols[k % cols.length], life: 60 + Math.random() * 70, t: 0, conf: Math.random() < .35, rot: Math.random() * 6, vr: (Math.random() - .5) * .4 });
+  }
+  for (let side = 0; side < 2; side++) for (let k = 0; k < 70; k++) {   // vonkenfonteinen links en rechts
+    const x = side ? W - 2 : 2, a = (side ? Math.PI : 0) + (Math.random() - .5) * .9, v = (4 + Math.random() * 9) * W / 1080;
+    parts.push({ x, y: H * (.2 + Math.random() * .6), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 1, g: .05 * W / 1080, r: (1 + Math.random() * 2) * W / 1080, c: cols[k % 4], life: 50 + Math.random() * 60, t: -Math.random() * 25, conf: false, rot: 0, vr: 0 });
+  }
+  if (!fxOn) { fxOn = true; requestAnimationFrame(fxDraw); }
+}
+function fxDraw() {
+  fxc.clearRect(0, 0, fx.width, fx.height);
+  parts = parts.filter(p => p.t < p.life);
+  for (const p of parts) {
+    p.t++; if (p.t < 0) continue;
+    p.vy += p.g; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+    const a = Math.max(0, 1 - p.t / p.life);
+    fxc.globalAlpha = a; fxc.fillStyle = p.c;
+    if (p.conf) { fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.rot); fxc.fillRect(-p.r * 1.6, -p.r * .7, p.r * 3.2, p.r * 1.4); fxc.restore(); }
+    else { fxc.shadowColor = p.c; fxc.shadowBlur = p.r * 4; fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill(); fxc.shadowBlur = 0; }
+  }
+  fxc.globalAlpha = 1;
+  if (parts.length) requestAnimationFrame(fxDraw); else { fxOn = false; fxc.clearRect(0, 0, fx.width, fx.height); }
+}
+function explode(buyer, items) {
+  document.getElementById('boomName').textContent = buyer;
+  document.getElementById('boomItems').textContent = (items || []).join('  •  ');
+  boom.style.setProperty('--dur', EFFECT_SECONDEN + 's');
+  boom.classList.remove('go'); banner.classList.remove('shake'); void boom.offsetWidth;
+  boom.classList.add('go'); banner.classList.add('shake');
+  burst(); setTimeout(burst, 900);
+  boomUntil = Date.now() + EFFECT_SECONDEN * 1000;
+  clearTimeout(timer);
+  // vlak voor het einde de wachtrij eronder klaarzetten, zodat die tevoorschijn komt
+  timer = setTimeout(() => {
+    if (qActive) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); }
+    timer = setTimeout(() => {
+      boom.classList.remove('go'); banner.classList.remove('shake');
+      if (qActive) timer = setTimeout(next, SECONDEN_WACHTRIJ * 1000); else next();
+    }, 700);
+  }, Math.max(0, EFFECT_SECONDEN * 1000 - 700));
+}
+// nieuwe aankoop herkennen
+let lastAddKey = null, prevWaitLen = null, prevHadNow = null;
+function detectPurchase(d) {
+  if (!d) return;
+  let buyer = null, items = [];
+  if ('last' in d) {
+    const k = d.last ? d.last.buyer + '|' + d.last.time : '';
+    if (lastAddKey !== null && k && k !== lastAddKey) { buyer = d.last.buyer; items = d.last.items || []; }
+    lastAddKey = k;
+  } else {
+    const w = (d.next || []).length, hn = !!d.now;
+    if (prevWaitLen !== null) {
+      if (w > prevWaitLen) { const e = d.next[w - 1]; buyer = e.buyer; items = e.items || []; }
+      else if (!prevHadNow && hn && w === 0) { buyer = d.now.buyer; items = d.now.items || []; }
+    }
+    prevWaitLen = w; prevHadNow = hn;
+  }
+  if (buyer && EFFECT_NIEUWE_AANKOOP) explode(buyer, items);
 }
 // De tool schrijft wachtrij_data.js naast deze banner; elke seconde opnieuw inlezen
 // (OBS opent lokale bestanden als http://absolute/..., een browser als file:///...)
@@ -157,7 +268,7 @@ function poll() {
   const old = document.getElementById('qdata'); if (old) old.remove();
   const sc = document.createElement('script'); sc.id = 'qdata';
   sc.src = 'wachtrij_data.js' + (qQuery ? '?t=' + Date.now() : '');
-  sc.onload = () => { try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  sc.onload = () => { try { detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
   sc.onerror = () => { if (!window.WACHTRIJ) qQuery = !qQuery; };
   document.body.appendChild(sc);
 }

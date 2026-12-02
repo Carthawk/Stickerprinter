@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.12'
+$AppVersion = '3.15'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -58,15 +58,17 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'sale' }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
     }
+    # Eenmalig (v3.15): labels voortaan pas bij 'Volgende'
+    if (-not $c.QModeSet) { $c.PrintMode = 'queue'; $c.QModeSet = $true }
     return $c
 }
 function Save-Config {
@@ -364,6 +366,14 @@ function Get-RawBase($url) {
     return $u
 }
 function Get-WebBytes($url) {
+    # GitHub: eerst via de GitHub-API (altijd meteen de nieuwste), raw.githubusercontent.com bewaart oude versies tot ~5 minuten
+    if ($url -match '^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$') {
+        try {
+            $api = "https://api.github.com/repos/$($Matches[1])/$($Matches[2])/contents/$($Matches[4])?ref=$($Matches[3])"
+            $ra = Invoke-WebRequest -Uri $api -UseBasicParsing -TimeoutSec 30 -Headers @{ Accept = 'application/vnd.github.raw'; 'User-Agent' = 'TCGPlug-Tool'; 'Cache-Control' = 'no-cache' }
+            return $ra.RawContentStream.ToArray()
+        } catch { Write-Log "GitHub-API niet gelukt, probeer raw-adres: $_" }
+    }
     $sep = '?'; if ($url.Contains('?')) { $sep = '&' }
     $r = Invoke-WebRequest -Uri ($url + $sep + 't=' + [DateTime]::UtcNow.Ticks) -UseBasicParsing -TimeoutSec 10 -Headers @{ 'Cache-Control' = 'no-cache' }
     return $r.RawContentStream.ToArray()
@@ -397,7 +407,7 @@ function Check-Update([bool]$manual) {
     Do-Update $remote
 }
 
-function Do-Update([string]$remote) {
+function Do-Update([string]$remote, [bool]$quiet = $false) {
     if ($script:FlashActive) {
         [System.Windows.Forms.MessageBox]::Show('Er loopt nu een flashsale. Bijwerken kan zodra de flashsale klaar is.', 'Update') | Out-Null
         return
@@ -419,10 +429,12 @@ function Do-Update([string]$remote) {
             try { [System.IO.File]::WriteAllBytes((Join-Path $PSScriptRoot $extra), (Get-WebBytes ("$base/" + [uri]::EscapeDataString($extra)))) } catch { Write-Log "Extra bestand $extra niet bijgewerkt: $_" }
         }
         Write-Log "Bijgewerkt van v$AppVersion naar v$remote"
+        $script:Config.BannerAfterUpdate = $true; Save-Config
         $script:RestartAfterClose = $true
         $form.Close()
     } catch {
         Write-Log "Update mislukt: $_"
+        if ($quiet) { try { Send-RemoteStatus ('Update mislukt: ' + $_.Exception.Message) } catch {}; return }
         [System.Windows.Forms.MessageBox]::Show("Bijwerken is niet gelukt, de huidige versie blijft gewoon werken.`n`n$($_.Exception.Message)", 'Update') | Out-Null
     }
 }
@@ -1499,7 +1511,8 @@ function Add-ToQueue($o, $data) {
             Buyer = $buyer; ShowId = $show; Items = $items; Orders = @([string]$o.id)
             Time = (Get-Date).ToString('o'); Status = 'wacht'; Label = [bool]$needLabel; Printed = $false })
         # Nog niemand aan de beurt? Dan begint deze koper meteen.
-        if (-not (Get-QueueCurrent)) { Move-Queue 1 $true; return }
+        # Stand 'label bij Volgende': koper wacht tot jullie op Volgende klikken (dan pas label)
+        if (-not (Get-QueueCurrent) -and $script:Config.PrintMode -ne 'queue') { Move-Queue 1 $true; return }
         Save-Queue; Refresh-Queue
     } catch { Write-Log "Toevoegen aan wachtrij mislukt: $_" }
 }
@@ -1510,7 +1523,9 @@ function Move-Queue([int]$dir, [bool]$auto = $false) {
             if ($auto -and $script:Queue[$script:QIndex].Status -eq 'bezig') { Refresh-Queue; return }
             if ($script:Queue[$script:QIndex].Status -eq 'bezig') { $script:Queue[$script:QIndex].Status = 'klaar' }
         }
-        for ($i = [Math]::Max(0, $script:QIndex + 1); $i -lt $script:Queue.Count; $i++) {
+        $startI = 0
+        if (Get-QueueCurrent) { $startI = [Math]::Max(0, $script:QIndex + 1) }
+        for ($i = $startI; $i -lt $script:Queue.Count; $i++) {
             if ($script:Queue[$i].Status -eq 'wacht') { $script:QIndex = $i; $script:Queue[$i].Status = 'bezig'; Print-QueueEntry $script:Queue[$i] $false; break }
         }
     } else {
@@ -1677,7 +1692,10 @@ function Write-ObsFiles($cur, $wait) {
         $nowObj = $null
         if ($cur) { $nowObj = [ordered]@{ buyer = [string]$cur.Buyer; items = @($cur.Items | ForEach-Object { [string]$_ }); since = [string]$cur.Time } }
         $nextArr = @($wait | Select-Object -First 30 | ForEach-Object { [ordered]@{ buyer = [string]$_.Buyer; items = @($_.Items | ForEach-Object { [string]$_ }) } })
-        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; updated = (Get-Date).ToString('HH:mm:ss') }
+        # laatste nieuwe aankoop (voor het effect in de banner)
+        $lastObj = $null
+        if ($script:Queue.Count -gt 0) { $l = $script:Queue[$script:Queue.Count - 1]; $lastObj = [ordered]@{ buyer = [string]$l.Buyer; items = @($l.Items | ForEach-Object { [string]$_ }); time = [string]$l.Time + '|' + [string](@($l.Orders)[0]) } }
+        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; last = $lastObj; updated = (Get-Date).ToString('HH:mm:ss') }
         $js = 'window.WACHTRIJ = ' + (ConvertTo-Json -InputObject $obj -Depth 5 -Compress) + ';'
         [System.IO.File]::WriteAllText((Join-Path $dir 'wachtrij_data.js'), $js, (New-Object System.Text.UTF8Encoding($false)))
         # Ook naast de banner, zodat de wachtrij in de horizontale banner komt
@@ -2158,6 +2176,7 @@ function Refresh-Queue {
         $cur = Get-QueueCurrent
         $wait = Get-QueueWaiting
         if ($cur) { $lblQName.Text = [string]$cur.Buyer; $lblQName.ForeColor = [System.Drawing.Color]::White; $lblQItems.Text = (@($cur.Items) -join '   ' + [char]0x2022 + '   ') }
+        elseif (($wait | Measure-Object).Count -gt 0) { $lblQName.Text = 'Klik op VOLGENDE'; $lblQName.ForeColor = $ThGold; $lblQItems.Text = 'Als eerste aan de beurt: ' + [string](@($wait)[0].Buyer) + '  (het label komt bij Volgende)' }
         else { $lblQName.Text = 'Niemand aan de beurt'; $lblQName.ForeColor = $ThDim; $lblQItems.Text = 'Betaalde verkopen komen hier vanzelf binnen.' }
         $lblQNextHdr.Text = 'DAARNA  (' + ($wait | Measure-Object).Count + ')'
         $listQ.BeginUpdate(); $listQ.Items.Clear()
@@ -2556,7 +2575,7 @@ function Invoke-RemoteCommand([string]$cmd) {
             if ($script:FlashActive) { $script:RemotePendingUpdate = $true; Send-RemoteStatus 'Update volgt zodra de flashsale klaar is'; return }
             Send-RemoteStatus "Update naar v$($script:UpdateAvailable) wordt geinstalleerd..."
             Start-Sleep -Milliseconds 400
-            Do-Update $script:UpdateAvailable
+            Do-Update $script:UpdateAvailable $true
         }
     }
 }
@@ -2622,6 +2641,27 @@ $btnPin.add_Click({
     Save-Config; Send-RemoteStatus 'Code ingesteld'
 })
 $form.add_Shown({ $remoteTimer.Start(); if (Get-RemotePin) { Send-RemoteStatus 'Programma gestart' } })
+# Na een update ook de nieuwste banner van GitHub in OBS zetten (als die anders is)
+$bannerAfterTimer = New-Object System.Windows.Forms.Timer; $bannerAfterTimer.Interval = 6000
+$bannerAfterTimer.add_Tick({
+    $bannerAfterTimer.Stop()
+    try {
+        if (-not $script:Config.BannerAfterUpdate) { return }
+        $script:Config.BannerAfterUpdate = $false; Save-Config
+        $ban = [string]$cmbObsBan.Text
+        if (-not $ban) { return }
+        $rp = Get-RepoParts; if (-not $rp) { return }
+        $r = Invoke-WebRequest -Uri "https://api.github.com/repos/$($rp[0])/$($rp[1])/contents/banner.html" -UseBasicParsing -TimeoutSec 60 -Headers @{ Accept = 'application/vnd.github.raw'; 'User-Agent' = 'TCGPlug-Tool' }
+        $new = $r.RawContentStream.ToArray()
+        $path = Join-Path (Join-Path $PSScriptRoot 'Banners') 'banner.html'
+        $same = $false
+        try { $cur = Get-BannerCurrent $ban; if ($cur.File -eq $path -and (Test-Path $path)) { $old = [System.IO.File]::ReadAllBytes($path); $same = ([Convert]::ToBase64String($old) -eq [Convert]::ToBase64String($new)) } } catch {}
+        if ($same) { Write-Log 'Na update: banner was al de nieuwste'; return }
+        $m = Update-BannerFromGitHub $true
+        Send-RemoteStatus ('Na update: ' + $m)
+    } catch { Write-Log "Banner na update ophalen mislukt: $_" }
+})
+$form.add_Shown({ $bannerAfterTimer.Start() })
 $form.add_FormClosing({ $remoteTimer.Stop() })
 
 # ---------- Knoppen ----------

@@ -133,13 +133,19 @@ WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
   Hij wisselt af met de gewone banner-teksten. Bij "Volgende" springt de
   banner meteen naar de nieuwe koper en licht de naam goud op.
   Niemand in de wachtrij = alleen de gewone banner-teksten.
+  Bij elke nieuwe aankoop: een gouden explosie in de banner met
+  "NIEUWE AANKOOP!" en de naam van de koper (5 seconden).
   Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
   Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
   hit counter).
-- Tabblad Wachtrij > vinkje "Label pas printen bij 'Volgende'": dan komt de
-  sticker pas uit de printer als die koper aan de beurt is (knop Volgende of
-  de clicker). "Label nu-klant opnieuw" print de sticker van de huidige koper
-  nog een keer. Vinkje uit = weer meteen printen bij elke verkoop.
+- Labels komen standaard pas uit de printer als die koper aan de beurt is:
+  klik op VOLGENDE (of de clicker). Een nieuwe koper wacht tot jullie klikken;
+  in de banner staat dan "ZO AAN DE BEURT @naam".
+  "Label nu-klant opnieuw" print de sticker van de huidige koper nog een keer.
+  Liever weer meteen printen bij elke verkoop? Haal het vinkje
+  "Label pas printen bij 'Volgende'" weg (tabblad Wachtrij).
+- Na "Update installeren" zet de tool ook zelf de nieuwste banner in OBS
+  (alleen als die op GitHub is veranderd).
 
 UPDATES
 - Het programma kijkt zelf elke 5 minuten of er een nieuwe versie is.
