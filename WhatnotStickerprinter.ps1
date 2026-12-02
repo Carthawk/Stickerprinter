@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.15'
+$AppVersion = '3.16'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -1511,8 +1511,9 @@ function Add-ToQueue($o, $data) {
             Buyer = $buyer; ShowId = $show; Items = $items; Orders = @([string]$o.id)
             Time = (Get-Date).ToString('o'); Status = 'wacht'; Label = [bool]$needLabel; Printed = $false })
         # Nog niemand aan de beurt? Dan begint deze koper meteen.
-        # Stand 'label bij Volgende': koper wacht tot jullie op Volgende klikken (dan pas label)
-        if (-not (Get-QueueCurrent) -and $script:Config.PrintMode -ne 'queue') { Move-Queue 1 $true; return }
+        # Nog niemand aan de beurt? Dan begint deze koper meteen (en komt zijn label er meteen uit).
+        # Wie daarna koopt, wacht in de rij: dat label komt bij 'Volgende'.
+        if (-not (Get-QueueCurrent)) { Move-Queue 1 $true; return }
         Save-Queue; Refresh-Queue
     } catch { Write-Log "Toevoegen aan wachtrij mislukt: $_" }
 }

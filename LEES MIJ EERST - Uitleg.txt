@@ -138,9 +138,10 @@ WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
   Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
   Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
   hit counter).
-- Labels komen standaard pas uit de printer als die koper aan de beurt is:
-  klik op VOLGENDE (of de clicker). Een nieuwe koper wacht tot jullie klikken;
-  in de banner staat dan "ZO AAN DE BEURT @naam".
+- Labels komen standaard pas uit de printer als die koper aan de beurt is.
+  Is er niemand aan de beurt (lege wachtrij), dan is een nieuwe koper meteen
+  aan de beurt en komt zijn label er meteen uit. Wie daarna koopt, wacht in
+  de rij: dat label komt als jullie op VOLGENDE klikken (of de clicker).
   "Label nu-klant opnieuw" print de sticker van de huidige koper nog een keer.
   Liever weer meteen printen bij elke verkoop? Haal het vinkje
   "Label pas printen bij 'Volgende'" weg (tabblad Wachtrij).
