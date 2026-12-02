@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.5'
+$AppVersion = '3.7'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -899,11 +899,8 @@ function Parse-UserPrice($txt) {
 function Detect-CentsMode($amounts) {
     # Whatnot geeft prijzen als tekst. Staat er een punt in (bijv. "6.99") dan zijn het euro's,
     # anders centen (bijv. "699").
-    $list = @($amounts | Where-Object { $_ })
-    if ($list.Count -eq 0) { return $false }
-    if (@($list | Where-Object { [string]$_ -match '\.' }).Count -gt 0) { return $false }
-    $max = ($list | ForEach-Object { [decimal]::Parse([string]$_, $Inv) } | Measure-Object -Maximum).Maximum
-    return ($max -ge 100)
+    # Praktijk: Whatnot geeft hele euro's zonder punt (bijv. "950" = 950 euro), dus nooit centen.
+    return $false
 }
 
 # ---------- Bestanden ----------
@@ -1039,7 +1036,7 @@ function Load-FlashProducts([bool]$fromApi) {
     if (-not $fromApi) {
         $cache = Load-JsonFile $FlashProductsPath
         if ($cache -and $cache.Items) {
-            $script:FlashCentsMode = [bool]$cache.CentsMode
+            $script:FlashCentsMode = $false
             Fill-FlashGrid @($cache.Items)
             return
         }
@@ -2321,8 +2318,8 @@ function Send-RemoteStatus([string]$note = '') {
 function Invoke-RemoteCommand([string]$cmd) {
     Write-Log "Afstandsbediening: $cmd"
     switch ($cmd) {
-        'hit'    { [void](Set-OverlayShown 'hit' $true); Send-RemoteStatus 'Hit counter staat in beeld' }
-        'banner' { [void](Set-OverlayShown 'banner' $true); Send-RemoteStatus 'Banner staat in beeld' }
+        'hit'    { if (Set-OverlayShown 'hit' $true) { Send-RemoteStatus 'Hit counter staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
+        'banner' { if (Set-OverlayShown 'banner' $true) { Send-RemoteStatus 'Banner staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
         'ping'   { Send-RemoteStatus 'Online' }
         'bannerupdate' { $m = Update-BannerFromGitHub $true; Send-RemoteStatus $m }
         'bannerprev'   { $m = Restore-PreviousBanner; Send-RemoteStatus $m }
