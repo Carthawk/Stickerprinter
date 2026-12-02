@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.10'
+$AppVersion = '3.11'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -1515,7 +1515,11 @@ function Move-Queue([int]$dir, [bool]$auto = $false) {
     } else {
         # Terug naar de vorige koper
         $prev = -1
-        for ($i = $script:QIndex - 1; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $prev = $i; break } }
+        # Ook de laatst afgehandelde koper terughalen als er daarna niemand meer was
+        $start = [Math]::Min($script:QIndex - 1, $script:Queue.Count - 1)
+        if ($script:QIndex -ge 0 -and $script:QIndex -lt $script:Queue.Count -and $script:Queue[$script:QIndex].Status -eq 'klaar') { $start = $script:QIndex }
+        if ($script:QIndex -ge $script:Queue.Count) { $start = $script:Queue.Count - 1 }
+        for ($i = $start; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $prev = $i; break } }
         if ($prev -ge 0) {
             if ($script:QIndex -ge 0 -and $script:Queue[$script:QIndex].Status -eq 'bezig') { $script:Queue[$script:QIndex].Status = 'wacht' }
             $script:QIndex = $prev; $script:Queue[$prev].Status = 'bezig'
