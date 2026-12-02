@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.11'
+$AppVersion = '3.12'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -1481,6 +1481,7 @@ try {
             Time = [string]$q.Time; Status = [string]$q.Status; Label = [bool]$q.Label; Printed = [bool]$q.Printed })
     }
     for ($i = 0; $i -lt $script:Queue.Count; $i++) { if ($script:Queue[$i].Status -eq 'bezig') { $script:QIndex = $i } }
+    if ($script:QIndex -lt 0) { for ($i = $script:Queue.Count - 1; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $script:QIndex = $i; break } } }
 } catch { Write-Log "Wachtrij inlezen mislukt: $_" }
 
 function Save-Queue {
@@ -1513,16 +1514,17 @@ function Move-Queue([int]$dir, [bool]$auto = $false) {
             if ($script:Queue[$i].Status -eq 'wacht') { $script:QIndex = $i; $script:Queue[$i].Status = 'bezig'; Print-QueueEntry $script:Queue[$i] $false; break }
         }
     } else {
-        # Terug naar de vorige koper
+        # Terug naar de vorige koper (werkt ook als de wachtrij leeg is of na een herstart/update)
+        $curI = -1
+        for ($i = 0; $i -lt $script:Queue.Count; $i++) { if ($script:Queue[$i].Status -eq 'bezig') { $curI = $i; break } }
+        $from = $(if ($curI -ge 0) { $curI - 1 } else { $script:Queue.Count - 1 })
         $prev = -1
-        # Ook de laatst afgehandelde koper terughalen als er daarna niemand meer was
-        $start = [Math]::Min($script:QIndex - 1, $script:Queue.Count - 1)
-        if ($script:QIndex -ge 0 -and $script:QIndex -lt $script:Queue.Count -and $script:Queue[$script:QIndex].Status -eq 'klaar') { $start = $script:QIndex }
-        if ($script:QIndex -ge $script:Queue.Count) { $start = $script:Queue.Count - 1 }
-        for ($i = $start; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $prev = $i; break } }
+        for ($i = $from; $i -ge 0; $i--) { if ($script:Queue[$i].Status -eq 'klaar') { $prev = $i; break } }
         if ($prev -ge 0) {
-            if ($script:QIndex -ge 0 -and $script:Queue[$script:QIndex].Status -eq 'bezig') { $script:Queue[$script:QIndex].Status = 'wacht' }
+            if ($curI -ge 0) { $script:Queue[$curI].Status = 'wacht' }
             $script:QIndex = $prev; $script:Queue[$prev].Status = 'bezig'
+        } else {
+            Set-Status 'Er is geen vorige koper om terug te halen.' 'info'
         }
     }
     Save-Queue; Refresh-Queue
