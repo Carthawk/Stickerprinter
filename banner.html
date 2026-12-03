@@ -96,6 +96,55 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .boom .it { position:relative; margin-top:.15em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.55em; font-weight:800; letter-spacing:.06em; color:#ffe7a8; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; text-shadow:0 .1em .3em #000; opacity:0; }
 .boom.go .it { animation:itin .5s ease .85s forwards; }
 @keyframes itin { from { opacity:0; transform:translateY(.6em); } to { opacity:1; transform:none; } }
+/* --- stijl 2: VUURWERK --- */
+.boom.s2 .bg { background:radial-gradient(ellipse 70% 160% at 50% 100%, rgba(70,40,120,.55), #07060d 70%) #07060d; box-shadow:inset 0 0 0 .3em #e8be5c; }
+.boom.go.s2 .rays, .boom.go.s2 .ring, .boom.go.s2 .flash { animation:none; opacity:0; }
+.boom.go.s2 .k { animation:kin .6s cubic-bezier(.2,1.7,.4,1) .9s forwards; }
+.boom.go.s2 .n { animation:glowin 1s ease 1.2s forwards; }
+.boom.go.s2 .it { animation:itin .5s ease 1.9s forwards; }
+@keyframes glowin { 0% { opacity:0; transform:scale(.6); filter:blur(.6em) brightness(3); } 60% { opacity:1; filter:blur(0) brightness(1.6); } 100% { opacity:1; transform:scale(1); filter:none; } }
+/* --- stijl 3: BLIKSEM --- */
+.boom.s3 .bg { background:radial-gradient(ellipse 60% 170% at 50% 50%, rgba(90,140,255,.45), #0a0b1c 75%) #0a0b1c; box-shadow:inset 0 0 0 .35em #8fd3ff, inset 0 0 2.5em rgba(120,190,255,.7); }
+.boom.s3 .flash { background:#cfe8ff; }
+.boom.go.s3 .flash { animation:flicker 1.3s linear forwards; }
+@keyframes flicker { 0% { opacity:.95; } 8% { opacity:0; } 14% { opacity:.8; } 20% { opacity:0; } 34% { opacity:.6; } 40% { opacity:0; } 62% { opacity:.35; } 66%,100% { opacity:0; } }
+.boom.go.s3 .rays, .boom.go.s3 .ring { animation:none; opacity:0; }
+.boom.s3 .k { background:linear-gradient(180deg,#e9f6ff,#8fd3ff 60%,#3f8cff); box-shadow:0 0 1.6em rgba(140,200,255,.95); }
+.boom.s3 .n { text-shadow:0 0 .25em #8fd3ff, 0 0 .6em rgba(100,170,255,.9), 0 .08em .1em #000; }
+.boom.go.s3 .n { animation:zap .5s steps(1) .25s forwards, glitch 2.4s steps(1) .8s 1; }
+@keyframes zap { 0% { opacity:0; } 20% { opacity:1; transform:translateX(-.15em) skewX(-12deg); } 40% { opacity:.2; } 60% { opacity:1; transform:translateX(.12em) skewX(8deg); } 80%,100% { opacity:1; transform:none; } }
+@keyframes glitch { 0%,100% { text-shadow:0 0 .25em #8fd3ff, 0 0 .6em rgba(100,170,255,.9); } 10% { text-shadow:-.08em 0 #ff3b6b, .08em 0 #39f, 0 0 .5em #8fd3ff; transform:translateX(.05em); } 12% { transform:none; } 40% { text-shadow:.07em 0 #ff3b6b, -.07em 0 #39f, 0 0 .5em #8fd3ff; transform:translateX(-.05em); } 42% { transform:none; } }
+.boom.s3 .it { color:#d6ecff; }
+.banner.shake3 { animation:shake .35s cubic-bezier(.36,.07,.19,.97) 3; }
+/* --- stijl 4: CONFETTI --- */
+.boom.s4 .bg { background:linear-gradient(180deg, #2a1c08, #120c05) #120c05; box-shadow:inset 0 0 0 .35em #ffd77a; }
+.boom.go.s4 .rays { animation:rays var(--dur) linear forwards; opacity:.6; }
+.boom.go.s4 .ring, .boom.go.s4 .flash { animation:none; opacity:0; }
+.boom.go.s4 .k { animation:stamp .55s cubic-bezier(.2,1.5,.4,1) .1s forwards; }
+@keyframes stamp { 0% { transform:translateY(-3em) rotate(-12deg) scale(1.6); } 100% { transform:translateY(0) rotate(-3deg) scale(1); } }
+.boom.go.s4 .n { animation:swoosh .7s cubic-bezier(.15,.9,.3,1.15) .35s forwards; }
+@keyframes swoosh { 0% { opacity:0; transform:translateX(-60%) skewX(-30deg); filter:blur(.3em); } 70% { opacity:1; transform:translateX(3%) skewX(6deg); filter:none; } 100% { opacity:1; transform:none; } }
+.boom.s4 .speed { position:absolute; left:0; right:0; height:.25em; background:linear-gradient(90deg, transparent, rgba(255,226,140,.9), transparent); opacity:0; }
+.boom.go.s4 .speed { animation:speed .6s ease-out .3s forwards; }
+@keyframes speed { 0% { opacity:0; transform:translateX(-100%); } 30% { opacity:1; } 100% { opacity:0; transform:translateX(100%); } }
+/* --- stijl 5: JACKPOT --- */
+.boom.s5 .bg { background:repeating-linear-gradient(90deg, #3a0d0d 0 3em, #2a0808 3em 6em) #2a0808; box-shadow:inset 0 0 0 .35em #ffd77a, inset 0 0 2.5em rgba(255,200,90,.7); }
+.boom.s5 .bulbs { position:absolute; inset:.45em; border-radius:1.2em; border:.35em dotted #ffe9a6; filter:drop-shadow(0 0 .3em #ffd77a); opacity:0; }
+.boom.go.s5 .bulbs { animation:bulbs .3s steps(1) infinite; }
+@keyframes bulbs { 0% { opacity:1; } 50% { opacity:.35; } }
+.boom.go.s5 .rays, .boom.go.s5 .ring { animation:none; opacity:0; }
+.boom.s5 .k { background:linear-gradient(180deg,#fff3c4,#ffcf4a 55%,#e0441f); color:#2a0808; }
+.boom.go.s5 .n { animation:none; opacity:1; transform:none; }
+.boom.s5 .n { text-shadow:none; filter:drop-shadow(0 0 .12em #ffcf6a) drop-shadow(0 0 .3em rgba(255,190,80,.8)); }
+.boom.s5 .n .r { position:relative; display:inline-block; overflow:hidden; height:1.12em; vertical-align:top; }
+.boom.s5 .n .r b { display:inline-block; font-weight:900; opacity:0; transform:translateY(-1em); }
+.boom.go.s5 .n .r b { animation:reelfin .35s cubic-bezier(.3,1.6,.5,1) forwards; animation-delay:inherit; }
+@keyframes reelfin { to { opacity:1; transform:none; } }
+.boom.s5 .n .r .strip { position:absolute; left:50%; top:0; transform:translate(-50%,-9em); opacity:.75; }
+.boom.go.s5 .n .r .strip { animation:reel .8s linear forwards; animation-delay:inherit; }
+@keyframes reel { 0% { transform:translate(-50%,-9em); filter:blur(.06em); visibility:visible; } 99% { transform:translate(-50%,1.2em); visibility:visible; } 100% { transform:translate(-50%,1.2em); visibility:hidden; } }
+.boom.s5 .n .r .strip i { text-shadow:none; }
+.boom.s5 .n .r .strip i { display:block; font-style:normal; height:1.12em; text-align:center; }
 #fx { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; }
 @keyframes qpop { 0% { transform:scale(.85); filter:drop-shadow(0 0 0 rgba(232,190,92,0)) brightness(1); } 45% { transform:scale(1.08); filter:drop-shadow(0 0 1.2em rgba(255,215,120,.95)) brightness(1.35); } 100% { transform:scale(1); } }
 </style>
@@ -111,8 +160,8 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
   <div class="divider"></div>
   <div class="stage" id="stage"></div>
   <div class="iconbox" id="iconbox"></div>
-  <div class="boom" id="boom"><div class="bg"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div><div class="shine"></div><div class="flash"></div>
-    <div class="k">NIEUWE AANKOOP!</div><div class="n" id="boomName"></div><div class="it" id="boomItems"></div></div>
+  <div class="boom" id="boom"><div class="bg"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div><div class="shine"></div><div class="speed" style="top:30%"></div><div class="speed" style="top:68%"></div><div class="bulbs"></div><div class="flash"></div>
+    <div class="k" id="boomKick">NIEUWE AANKOOP!</div><div class="n" id="boomName"></div><div class="it" id="boomItems"></div></div>
   <canvas id="fx"></canvas>
 </div>
 <script>
@@ -135,6 +184,11 @@ const AANTAL_DAARNA = 3;
    EFFECT_SECONDEN: hoe lang het effect in beeld blijft                          */
 const EFFECT_NIEUWE_AANKOOP = true;
 const EFFECT_SECONDEN = 5;
+/* 5 VERSCHILLENDE EFFECTEN: 1 = gouden explosie, 2 = vuurwerk, 3 = bliksem, 4 = confetti, 5 = fruitautomaat
+   EFFECT_STIJL: 'wissel' = om de beurt 1-2-3-4-5, 'willekeurig' = steeds een andere, of een vast nummer (bijv. 3)
+   EFFECT_TEKSTEN: de tekst in het gouden labeltje per effect                         */
+const EFFECT_STIJL = 'wissel';
+const EFFECT_TEKSTEN = { 1: 'NIEUWE AANKOOP!', 2: 'GEKOCHT!', 3: 'NIEUWE AANKOOP!', 4: 'BEDANKT VOOR JE AANKOOP!', 5: 'NIEUWE BESTELLING!' };
 const SLIDES = [
   { kicker: '30TH CELEBRATION', head: 'RGB CHASE #4', sub: 'WIE PAKT DE VOLGENDE!', kaarten: ['rood', 'groen', 'blauw'], rgb: true, kleur: '#e8be5c' },
   { kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
@@ -226,48 +280,102 @@ function renderQueue(d) {
 }
 // ---------- effect bij een nieuwe aankoop ----------
 const boom = document.getElementById('boom'), fx = document.getElementById('fx'), fxc = fx.getContext('2d');
-let parts = [], fxOn = false;
-function burst() {
-  fx.width = fx.clientWidth; fx.height = fx.clientHeight;
-  const W = fx.width, H = fx.height, cx0 = W / 2, cy0 = H / 2, cols = ['#fff6d6', '#ffe08a', '#e8be5c', '#c4922f', '#ffffff', '#ff6b5a'];
-  for (let k = 0; k < 220; k++) {           // explosie vanuit het midden
-    const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 11) * W / 1080;
-    parts.push({ x: cx0, y: cy0, vx: Math.cos(a) * v * 1.6, vy: Math.sin(a) * v * .55, g: .06 * W / 1080, r: (1 + Math.random() * 2.6) * W / 1080, c: cols[k % cols.length], life: 60 + Math.random() * 70, t: 0, conf: Math.random() < .35, rot: Math.random() * 6, vr: (Math.random() - .5) * .4 });
-  }
-  for (let side = 0; side < 2; side++) for (let k = 0; k < 70; k++) {   // vonkenfonteinen links en rechts
-    const x = side ? W - 2 : 2, a = (side ? Math.PI : 0) + (Math.random() - .5) * .9, v = (4 + Math.random() * 9) * W / 1080;
-    parts.push({ x, y: H * (.2 + Math.random() * .6), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 1, g: .05 * W / 1080, r: (1 + Math.random() * 2) * W / 1080, c: cols[k % 4], life: 50 + Math.random() * 60, t: -Math.random() * 25, conf: false, rot: 0, vr: 0 });
-  }
-  if (!fxOn) { fxOn = true; requestAnimationFrame(fxDraw); }
+let parts = [], bolts = [], fxOn = false, boltUntil = 0;
+const GOLD = ['#fff6d6', '#ffe08a', '#e8be5c', '#c4922f', '#ffffff', '#ff6b5a'];
+function fxSize() { fx.width = fx.clientWidth; fx.height = fx.clientHeight; return [fx.width, fx.height, fx.width / 1080]; }
+function fxStart() { if (!fxOn) { fxOn = true; requestAnimationFrame(fxDraw); } }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function spark(o) { parts.push(Object.assign({ g: 0, r: 2, c: '#fff', life: 60, t: 0, conf: false, coin: false, rot: 0, vr: 0, drag: .985 }, o)); }
+function burstAt(x, y, n, cols, sp, U, flat) {
+  for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, v = rnd(.3, 1) * sp * U;
+    spark({ x, y, vx: Math.cos(a) * v * (flat ? 1.6 : 1), vy: Math.sin(a) * v * (flat ? .55 : 1), g: .05 * U, r: rnd(1, 2.6) * U, c: cols[k % cols.length], life: rnd(55, 120), conf: Math.random() < .3, rot: rnd(0, 6), vr: rnd(-.2, .2) }); }
 }
+function makeBolt(W, H) {           // gekartelde bliksemschicht van boven naar beneden
+  const pts = []; let x = rnd(W * .08, W * .92), y = -5; pts.push([x, y]);
+  while (y < H + 5) { y += rnd(H * .08, H * .2); x += rnd(-W * .03, W * .03); pts.push([x, y]); }
+  bolts.push({ pts, t: 0, life: rnd(6, 12) });
+}
+const FX = {
+  1: function () { const [W, H, U] = fxSize(); burstAt(W / 2, H / 2, 220, GOLD, 13, U, true);
+       for (let s = 0; s < 2; s++) for (let k = 0; k < 70; k++) { const a = (s ? Math.PI : 0) + rnd(-.45, .45), v = rnd(4, 13) * U;
+         spark({ x: s ? W - 2 : 2, y: H * rnd(.2, .8), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 1, g: .05 * U, r: rnd(1, 3) * U, c: GOLD[k % 4], life: rnd(50, 110), t: -rnd(0, 25) }); }
+       setTimeout(() => { const [W2, H2, U2] = fxSize(); burstAt(W2 / 2, H2 / 2, 140, GOLD, 10, U2, true); }, 900); },
+  2: function () { const [W, H, U] = fxSize(); const sets = [['#ff5a5a', '#ffd0d0', '#fff'], ['#5fe07a', '#d6ffdf', '#fff'], ['#5f9bff', '#d6e4ff', '#fff'], GOLD, ['#ff7bd8', '#ffe0f6', '#fff'], GOLD];
+       sets.forEach((cols, i) => setTimeout(() => { const [W2, H2, U2] = fxSize();
+         spark({ x: W2 * rnd(.12, .88), y: H2 + 4, vx: rnd(-.6, .6) * U2, vy: -rnd(5.2, 6.4) * U2, g: .09 * U2, r: 2.2 * U2, c: '#fff6d6', life: rnd(15, 22), rocket: cols, drag: 1 }); }, i * 380)); },
+  3: function () { const [W, H, U] = fxSize(); boltUntil = Date.now() + 1500; for (let k = 0; k < 3; k++) makeBolt(W, H);
+       burstAt(W / 2, H / 2, 120, ['#ffffff', '#cfe8ff', '#8fd3ff', '#3f8cff', '#ffe08a'], 12, U, true); },
+  4: function () { const [W, H, U] = fxSize(); const cols = ['#ff5a5a', '#5fe07a', '#5f9bff', '#ffe08a', '#ffffff', '#ff7bd8', '#e8be5c'];
+       for (let k = 0; k < 260; k++) spark({ x: rnd(0, W), y: -rnd(0, H * 2.2), vx: rnd(-.8, .8) * U, vy: rnd(.8, 2) * U, g: .012 * U, r: rnd(2, 4) * U, c: cols[k % cols.length], life: 400, conf: true, rot: rnd(0, 6), vr: rnd(-.15, .15), drag: .995, sway: rnd(0, 6) });
+       for (let s = 0; s < 2; s++) for (let k = 0; k < 60; k++) { const a = (s ? Math.PI + .5 : -.5) + rnd(-.35, .35), v = rnd(5, 12) * U;
+         spark({ x: s ? W : 0, y: H, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: .09 * U, r: rnd(2, 3.5) * U, c: cols[k % cols.length], life: rnd(70, 120), conf: true, rot: rnd(0, 6), vr: rnd(-.3, .3) }); } },
+  5: function () { const [W, H, U] = fxSize();
+       for (let k = 0; k < 120; k++) spark({ x: W / 2 + rnd(-W * .25, W * .25), y: H + 6, vx: rnd(-4, 4) * U, vy: -rnd(4, 8.5) * U, g: .13 * U, r: rnd(4, 6.5) * U, c: '#ffd34d', life: rnd(70, 110), t: -rnd(0, 40), coin: true, rot: rnd(0, 6), vr: rnd(.15, .35), drag: .995 });
+       setTimeout(() => { const [W2, H2, U2] = fxSize(); burstAt(W2 / 2, H2 / 2, 120, GOLD, 11, U2, true); }, 1000); }
+};
 function fxDraw() {
   fxc.clearRect(0, 0, fx.width, fx.height);
-  parts = parts.filter(p => p.t < p.life);
+  const born = [];
+  parts = parts.filter(p => { if (p.t >= p.life) { if (p.rocket) born.push(p); return false; } return true; });
+  born.forEach(p => { const U = fx.width / 1080; burstAt(p.x, p.y, 90, p.rocket, 6.5, U, false); for (let k = 0; k < 24; k++) { const a = Math.random() * 6.3; spark({ x: p.x, y: p.y, vx: Math.cos(a) * 2 * U, vy: Math.sin(a) * 2 * U, g: .02 * U, r: 1.2 * U, c: '#fff', life: rnd(20, 40) }); } });
   for (const p of parts) {
     p.t++; if (p.t < 0) continue;
-    p.vy += p.g; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-    const a = Math.max(0, 1 - p.t / p.life);
+    p.vy += p.g; p.vx *= p.drag; p.vy *= p.drag; p.x += p.vx + (p.sway !== undefined ? Math.sin(p.t / 9 + p.sway) * .6 : 0); p.y += p.vy; p.rot += p.vr;
+    const a = p.conf && p.sway !== undefined ? 1 : Math.max(0, 1 - p.t / p.life);
     fxc.globalAlpha = a; fxc.fillStyle = p.c;
-    if (p.conf) { fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.rot); fxc.fillRect(-p.r * 1.6, -p.r * .7, p.r * 3.2, p.r * 1.4); fxc.restore(); }
-    else { fxc.shadowColor = p.c; fxc.shadowBlur = p.r * 4; fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill(); fxc.shadowBlur = 0; }
+    if (p.coin) {
+      const sx = Math.abs(Math.cos(p.rot)) + .08; fxc.save(); fxc.translate(p.x, p.y); fxc.scale(sx, 1);
+      fxc.beginPath(); fxc.arc(0, 0, p.r, 0, 7); fxc.fillStyle = '#c4922f'; fxc.fill();
+      fxc.beginPath(); fxc.arc(0, 0, p.r * .78, 0, 7); fxc.fillStyle = '#ffd34d'; fxc.fill();
+      fxc.fillStyle = '#fff6c8'; fxc.fillRect(-p.r * .25, -p.r * .5, p.r * .2, p.r); fxc.restore();
+    } else if (p.conf) { fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.rot); fxc.scale(1, Math.cos(p.rot * 1.7)); fxc.fillRect(-p.r * 1.4, -p.r * .6, p.r * 2.8, p.r * 1.2); fxc.restore(); }
+    else { fxc.shadowColor = p.c; fxc.shadowBlur = p.r * 4; fxc.beginPath(); fxc.arc(p.x, p.y, p.r, 0, 7); fxc.fill(); fxc.shadowBlur = 0;
+      if (p.rocket) { fxc.globalAlpha = .5; fxc.fillRect(p.x - p.r * .4, p.y, p.r * .8, p.r * 6); } }
+  }
+  // bliksem
+  if (Date.now() < boltUntil && Math.random() < .12) makeBolt(fx.width, fx.height);
+  bolts = bolts.filter(b => ++b.t < b.life);
+  for (const b of bolts) {
+    const U = fx.width / 1080, a = 1 - b.t / b.life;
+    fxc.globalAlpha = a; fxc.strokeStyle = '#eaf6ff'; fxc.shadowColor = '#7fc4ff'; fxc.shadowBlur = 18 * U; fxc.lineJoin = 'round';
+    for (const w of [5 * U, 2 * U]) { fxc.lineWidth = w; fxc.beginPath(); b.pts.forEach((pt, i) => i ? fxc.lineTo(pt[0], pt[1]) : fxc.moveTo(pt[0], pt[1])); fxc.stroke(); }
+    fxc.shadowBlur = 0;
   }
   fxc.globalAlpha = 1;
-  if (parts.length) requestAnimationFrame(fxDraw); else { fxOn = false; fxc.clearRect(0, 0, fx.width, fx.height); }
+  if (parts.length || bolts.length || Date.now() < boltUntil) requestAnimationFrame(fxDraw); else { fxOn = false; fxc.clearRect(0, 0, fx.width, fx.height); }
+}
+let effectNr = 0, lastStyle = 0;
+function pickStyle() {
+  const n = parseInt(EFFECT_STIJL, 10);
+  if (n >= 1 && n <= 5) return n;
+  if (String(EFFECT_STIJL).toLowerCase() === 'willekeurig') { let k; do { k = 1 + Math.floor(Math.random() * 5); } while (k === lastStyle); return k; }
+  effectNr = effectNr % 5 + 1; return effectNr;
 }
 function explode(buyer, items) {
-  document.getElementById('boomName').textContent = buyer;
+  const st = pickStyle(); lastStyle = st;
+  const nameEl = document.getElementById('boomName');
+  if (st === 5) {   // naam rolt binnen als een fruitautomaat
+    const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    nameEl.innerHTML = Array.from(buyer).map((ch, i) => {
+      let junk = ''; for (let k = 0; k < 8; k++) junk += '<i>' + ABC[Math.floor(Math.random() * ABC.length)] + '</i>';
+      const d = (.2 + i * .07).toFixed(2);
+      return '<span class="r"><span class="strip" style="animation-delay:' + d + 's">' + junk + '</span><b style="animation-delay:' + (parseFloat(d) + .75).toFixed(2) + 's">' + esc(ch) + '</b></span>';
+    }).join('');
+  } else nameEl.textContent = buyer;
   document.getElementById('boomItems').textContent = (items || []).join('  •  ');
+  document.getElementById('boomKick').textContent = EFFECT_TEKSTEN[st] || 'NIEUWE AANKOOP!';
   boom.style.setProperty('--dur', EFFECT_SECONDEN + 's');
-  boom.classList.remove('go'); banner.classList.remove('shake'); void boom.offsetWidth;
-  boom.classList.add('go'); banner.classList.add('shake');
-  burst(); setTimeout(burst, 900);
+  boom.className = 'boom'; banner.classList.remove('shake', 'shake3'); void boom.offsetWidth;
+  boom.className = 'boom go s' + st;
+  if (st === 1 || st === 5) banner.classList.add('shake'); else if (st === 3) banner.classList.add('shake3');
+  FX[st](); fxStart();
   boomUntil = Date.now() + EFFECT_SECONDEN * 1000;
   clearTimeout(timer);
   // vlak voor het einde de wachtrij eronder klaarzetten, zodat die tevoorschijn komt
   timer = setTimeout(() => {
     if (qActive) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); }
     timer = setTimeout(() => {
-      boom.classList.remove('go'); banner.classList.remove('shake');
+      boom.className = 'boom'; banner.classList.remove('shake', 'shake3');
       if (qActive) timer = setTimeout(next, SECONDEN_WACHTRIJ * 1000); else next();
     }, 700);
   }, Math.max(0, EFFECT_SECONDEN * 1000 - 700));
