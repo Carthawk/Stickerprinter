@@ -48,6 +48,13 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .slide.q .head { font-family:'Segoe UI', Arial, sans-serif; font-size:4.4em; letter-spacing:.01em; }
 .slide.q .sub { font-size:1.5em; letter-spacing:.06em; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .slide.q .sub b { color:var(--acclight); }
+/* onderste regel wisselt: eerst wat de koper kocht, dan wie er daarna komen */
+.slide.q .qsub { position:relative; width:100%; height:1.4em; overflow:visible; }
+.slide.q .qsub > span { position:absolute; left:0; right:0; top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .5s ease, transform .5s ease; }
+.slide.q .qsub .qa { color:#ffe2a0; }
+.slide.q .qsub .qb { opacity:0; transform:translateY(.5em); }
+.slide.q.alt .qsub .qa { opacity:0; transform:translateY(-.5em); }
+.slide.q.alt .qsub .qb { opacity:1; transform:none; }
 .slide.q.pop .head { animation:qpop .9s ease; }
 /* ===== KAARTEN IN EEN WAAIER (slide met 'kaarten') ===== */
 .iconbox { transition:border-color 1s, box-shadow 1s, opacity .5s; }
@@ -179,6 +186,7 @@ const WACHTRIJ_TONEN = true;
 const SECONDEN_WACHTRIJ = 14;   // hoe lang de wachtrij blijft staan (andere slides: SECONDEN_PER_SLIDE)
 const WACHTRIJ_TUSSENDOOR = true;
 const AANTAL_DAARNA = 3;
+const SECONDEN_GEKOCHT = 6;   // zo lang staat 'KOCHT: ...' er, daarna wisselt het met 'DAARNA: ...'
 /* EFFECT BIJ EEN NIEUWE AANKOOP: flits, schokgolf, vonken en de naam van de koper
    EFFECT_NIEUWE_AANKOOP: true = aan, false = uit
    EFFECT_SECONDEN: hoe lang het effect in beeld blijft                          */
@@ -240,12 +248,14 @@ function fit() {
 const Q = { kicker: 'NU AAN DE BEURT', icoon: 'wachtrij', kleur: '#e8be5c' };
 const qEl = document.createElement('div'); qEl.className = 'slide q';
 qEl.style.setProperty('--acc', Q.kleur); qEl.style.setProperty('--acclight', lighten(Q.kleur, .45));
-qEl.innerHTML = '<div class="kicker">' + Q.kicker + '</div><div class="head" id="qname"></div><div class="sub" id="qnext"></div>';
+qEl.innerHTML = '<div class="kicker">' + Q.kicker + '</div><div class="head" id="qname"></div><div class="sub qsub"><span class="qa" id="qitems"></span><span class="qb" id="qnext"></span></div>';
 stage.appendChild(qEl); slideEls.push(qEl);
 const qIcon = document.createElement('div'); qIcon.className = 'icon'; qIcon.innerHTML = ICONS.wachtrij; iconbox.appendChild(qIcon); iconEls.push(qIcon);
 const QI = slideEls.length - 1;
+let qHasItems = false, qAltTimer = null;
 let qActive = false, qKey = null, cur = -1, promo = -1, timer = null, boomUntil = 0;
 function show(k, acc) {
+  if (k === QI && cur !== QI) qSubCycle();
   cur = k;
   fanEls.forEach((f, n) => { if (f) f.classList.toggle('on', n === k); });
   iconbox.style.opacity = (k < fanEls.length && fanEls[k]) ? 0 : 1;
@@ -260,6 +270,12 @@ function next() {
   else { promo = (promo + 1) % SLIDES.length; show(promo, SLIDES[promo].kleur || '#e8be5c'); }
   timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000);
 }
+// onderste regel van de wachtrij: 'KOCHT' en 'DAARNA' om en om
+function qSubCycle() {
+  clearInterval(qAltTimer);
+  qEl.classList.toggle('alt', !qHasItems);
+  qAltTimer = setInterval(() => { if (qHasItems) qEl.classList.toggle('alt'); }, SECONDEN_GEKOCHT * 1000);
+}
 function renderQueue(d) {
   let now = d && d.now, wait = (d && d.next) || [], kick = 'NU AAN DE BEURT';
   // nog niemand 'bezig' (label komt bij Volgende)? Dan de eerste in de rij tonen
@@ -271,10 +287,15 @@ function renderQueue(d) {
   let t = wait.slice(0, AANTAL_DAARNA).map(w => esc(w.buyer)).join(' &bull; ');
   if (wait.length > AANTAL_DAARNA) t += ' &nbsp;+' + (wait.length - AANTAL_DAARNA);
   document.getElementById('qnext').innerHTML = wait.length ? '<b>DAARNA:</b> ' + t : 'NOG NIEMAND IN DE WACHTRIJ';
+  const its = (now.items || []).filter(x => x);
+  qHasItems = its.length > 0;
+  document.getElementById('qitems').innerHTML = qHasItems ? '<b>KOCHT:</b> ' + its.map(esc).join(' &bull; ') : '';
+  if (!qHasItems) qEl.classList.add('alt');
   fit();
   const key = now.buyer + '|' + (now.since || 'wacht');
   if (key !== qKey) {
     const first = qKey === null; qKey = key;
+    if (cur === QI || !first) qSubCycle();
     if (!first && Date.now() > boomUntil) { show(QI, Q.kleur); qEl.classList.remove('pop'); void qEl.offsetWidth; qEl.classList.add('pop'); clearTimeout(timer); timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : SECONDEN_PER_SLIDE) * 1000); }
   }
 }
