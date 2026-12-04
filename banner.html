@@ -157,7 +157,47 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 @keyframes reel { 0% { transform:translate(-50%,-9em); filter:blur(.06em); visibility:visible; } 99% { transform:translate(-50%,1.2em); visibility:visible; } 100% { transform:translate(-50%,1.2em); visibility:hidden; } }
 .boom.s5 .n .r .strip i { text-shadow:none; }
 .boom.s5 .n .r .strip i { display:block; font-style:normal; height:1.12em; text-align:center; }
-#fx { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; }
+/* ===== GIVEAWAY-WINNAAR ===== */
+.win { position:absolute; inset:0; z-index:7; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; opacity:0; overflow:hidden; border-radius:1.6em; }
+.win.go { animation:boomvis var(--wdur) ease forwards; }
+.win .bg { position:absolute; inset:0; background:radial-gradient(ellipse 60% 170% at 50% 55%, rgba(170,90,255,.55), #14061f 70%) #14061f;
+  box-shadow:inset 0 0 0 .4em #ffd77a, inset 0 0 3em rgba(200,140,255,.75); }
+.win .beam { position:absolute; bottom:-30%; width:22em; height:200%; transform-origin:50% 100%; opacity:0;
+  background:linear-gradient(0deg, rgba(255,236,170,.55), rgba(255,236,170,0) 85%); clip-path:polygon(42% 100%, 58% 100%, 100% 0, 0 0); filter:blur(.15em); }
+.win .beam.b1 { left:6%; } .win .beam.b2 { right:6%; }
+.win.go .beam { opacity:1; }
+.win.go .beam.b1 { animation:sweep1 2.2s ease-in-out infinite alternate; }
+.win.go .beam.b2 { animation:sweep2 2.6s ease-in-out infinite alternate; }
+@keyframes sweep1 { from { transform:rotate(-35deg); } to { transform:rotate(40deg); } }
+@keyframes sweep2 { from { transform:rotate(35deg); } to { transform:rotate(-40deg); } }
+.win .flash { position:absolute; inset:0; background:#fff; opacity:0; }
+.win.go .flash { animation:flash .8s ease-out forwards; }
+.win .gc { position:absolute; top:50%; width:13em; height:8.2em; margin-top:-4.1em; border-radius:.8em; opacity:0;
+  background:linear-gradient(135deg,#2b1145 0%,#6d2bd6 45%,#ffcf4a 46%,#ffe9a6 60%,#c4922f 100%);
+  box-shadow:0 0 1.5em rgba(255,215,120,.8), 0 .4em 1em rgba(0,0,0,.8), inset 0 0 0 .15em rgba(255,255,255,.5); font-family:'Segoe UI', Arial, sans-serif; }
+.win .gc b { position:absolute; left:.7em; top:.55em; font-size:1.35em; font-weight:900; letter-spacing:.12em; color:#fff; text-shadow:0 .1em .2em #000; }
+.win .gc i { position:absolute; right:.6em; bottom:.35em; font-style:normal; font-size:2.6em; font-weight:900; color:#2b1145; }
+.win .gc:after { content:''; position:absolute; inset:0; border-radius:.8em; background:linear-gradient(110deg, transparent 30%, rgba(255,255,255,.65) 45%, transparent 60%); background-size:250% 100%; animation:gcshine 2.4s linear infinite; }
+@keyframes gcshine { from { background-position:150% 0; } to { background-position:-100% 0; } }
+.win .gc.l { left:3%; } .win .gc.r { right:3%; }
+.win.go .gc.l { animation:gcl 1s cubic-bezier(.2,1.4,.4,1) .5s forwards, gcfloat 2.4s ease-in-out 1.6s infinite; }
+.win.go .gc.r { animation:gcr 1s cubic-bezier(.2,1.4,.4,1) .7s forwards, gcfloat 2.4s ease-in-out 1.9s infinite; }
+@keyframes gcl { from { opacity:0; transform:translateX(-12em) rotate(-40deg); } to { opacity:1; transform:rotate(-9deg); } }
+@keyframes gcr { from { opacity:0; transform:translateX(12em) rotate(40deg); } to { opacity:1; transform:rotate(9deg); } }
+@keyframes gcfloat { 0%,100% { margin-top:-4.1em; } 50% { margin-top:-4.6em; } }
+.win .wk { position:relative; font-family:'Segoe UI', Arial, sans-serif; font-size:1.9em; font-weight:900; letter-spacing:.3em; padding:.12em .6em .12em .9em; border-radius:.4em;
+  color:#1a0826; background:linear-gradient(90deg,#ffe9a6,#ffcf4a,#ffe9a6); background-size:200% 100%; box-shadow:0 0 1.8em rgba(255,215,120,.95); transform:scale(0); }
+.win.go .wk { animation:kin .55s cubic-bezier(.2,1.7,.4,1) .15s forwards, wkshine 1.2s linear .8s infinite; }
+@keyframes wkshine { from { background-position:0 0; } to { background-position:200% 0; } }
+.win .wn { position:relative; margin-top:.1em; font-family:'Segoe UI', Arial, sans-serif; font-size:5.4em; font-weight:900; line-height:1.05; white-space:nowrap;
+  background:linear-gradient(180deg,#fffbe8 0%,#ffe08a 45%,#e8a92f 60%,#fff1b8 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 .12em rgba(255,210,110,.9)) drop-shadow(0 .06em .06em #000); opacity:0; transform:scale(.2); }
+.win.go .wn { animation:wslam .8s cubic-bezier(.2,1.5,.35,1) .45s forwards, wpulse 1.6s ease-in-out 1.4s infinite; }
+@keyframes wslam { 0% { opacity:0; transform:scale(.2) rotate(-6deg); } 100% { opacity:1; transform:scale(1); } }
+@keyframes wpulse { 50% { transform:scale(1.05); } }
+.win .wp { position:relative; margin-top:.2em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.65em; font-weight:900; letter-spacing:.1em; color:#f3e3ff; text-shadow:0 0 .5em rgba(190,120,255,.9), 0 .1em .2em #000; opacity:0; }
+.win.go .wp { animation:itin .5s ease 1.2s forwards; }
+#fx { position:absolute; inset:0; width:100%; height:100%; z-index:8; pointer-events:none; }
 @keyframes qpop { 0% { transform:scale(.85); filter:drop-shadow(0 0 0 rgba(232,190,92,0)) brightness(1); } 45% { transform:scale(1.08); filter:drop-shadow(0 0 1.2em rgba(255,215,120,.95)) brightness(1.35); } 100% { transform:scale(1); } }
 </style>
 </head>
@@ -174,6 +214,9 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
   <div class="iconbox" id="iconbox"></div>
   <div class="boom" id="boom"><div class="bg"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div><div class="shine"></div><div class="speed" style="top:30%"></div><div class="speed" style="top:68%"></div><div class="bulbs"></div><div class="flash"></div>
     <div class="k" id="boomKick">NIEUWE AANKOOP!</div><div class="n" id="boomName"></div><div class="it" id="boomItems"></div></div>
+  <div class="win" id="win"><div class="bg"></div><div class="beam b1"></div><div class="beam b2"></div>
+    <div class="gc l"><b>GIFTCARD</b><i>&euro;</i></div><div class="gc r"><b>GIFTCARD</b><i>&euro;</i></div><div class="flash"></div>
+    <div class="wk">GIVEAWAY WINNAAR!</div><div class="wn" id="winName"></div><div class="wp" id="winPrize"></div></div>
   <canvas id="fx"></canvas>
 </div>
 <script>
@@ -201,6 +244,9 @@ const EFFECT_SECONDEN = 5;
    EFFECT_STIJL: 'wissel' = om de beurt 1-2-3-4-5, 'willekeurig' = steeds een andere, of een vast nummer (bijv. 3)
    EFFECT_TEKSTEN: de tekst in het gouden labeltje per effect                         */
 const EFFECT_STIJL = 'wissel';
+/* GIVEAWAY-WINNAAR: eigen groot effect als de tool een giveaway-winnaar doorgeeft */
+const WINNAAR_EFFECT = true;
+const WINNAAR_SECONDEN = 9;
 const EFFECT_TEKSTEN = { 1: 'NIEUWE AANKOOP!', 2: 'GEKOCHT!', 3: 'NIEUWE AANKOOP!', 4: 'BEDANKT VOOR JE AANKOOP!', 5: 'NIEUWE BESTELLING!' };
 const SLIDES = [
   { kicker: 'ZATERDAG 5 DEC \u2022 17:00', head: 'PACKJESAVOND!', subs: ['WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', 'BOOKMARK DE SHOW VAN MORGEN!'], seconden: 10, icoon: 'cadeau', kleur: '#ff6b5a' },
@@ -423,9 +469,39 @@ function explode(buyer, items) {
     }, 700);
   }, Math.max(0, EFFECT_SECONDEN * 1000 - 700));
 }
+// ---------- giveaway-winnaar ----------
+const winEl = document.getElementById('win');
+let winKey = null, winEnd = 0;
+function winnerEffect(buyer, prize) {
+  document.getElementById('winName').textContent = buyer;
+  document.getElementById('winPrize').textContent = 'WINT: ' + (prize || 'DE GIVEAWAY').toUpperCase() + '!';
+  winEl.style.setProperty('--wdur', WINNAAR_SECONDEN + 's');
+  boom.className = 'boom';                      // een lopend aankoop-effect maakt plaats
+  winEl.classList.remove('go'); banner.classList.remove('shake', 'shake3'); void winEl.offsetWidth;
+  winEl.classList.add('go'); banner.classList.add('shake');
+  const [W, H, U] = fxSize();
+  burstAt(W / 2, H / 2, 260, GOLD, 14, U, true);
+  const cols = ['#ffe08a', '#ffffff', '#c58cff', '#ffcf4a', '#a66bff', '#fff6d6'];
+  for (let k = 0; k < 300; k++) spark({ x: rnd(0, W), y: -rnd(0, H * 4), vx: rnd(-.6, .6) * U, vy: rnd(.8, 1.8) * U, g: .01 * U, r: rnd(2, 4) * U, c: cols[k % cols.length], life: 600, conf: true, rot: rnd(0, 6), vr: rnd(-.15, .15), drag: .996, sway: rnd(0, 6) });
+  [1300, 2800, 4300, 5800].forEach(t => setTimeout(() => { const [W2, H2, U2] = fxSize(); burstAt(W2 * rnd(.25, .75), H2 * rnd(.3, .7), 110, cols, 10, U2, true); }, t));
+  fxStart();
+  winEnd = Date.now() + WINNAAR_SECONDEN * 1000; boomUntil = winEnd;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    winEl.classList.remove('go'); banner.classList.remove('shake');
+    if (qActive) { show(QI, Q.kleur); timer = setTimeout(next, SECONDEN_WACHTRIJ * 1000); } else next();
+  }, WINNAAR_SECONDEN * 1000);
+}
+function detectWinner(d) {
+  if (!d || !('winner' in d)) return false;
+  const k = d.winner ? d.winner.time : '';
+  let fired = false;
+  if (winKey !== null && k && k !== winKey && WINNAAR_EFFECT) { winnerEffect(d.winner.buyer, d.winner.prize); fired = true; }
+  winKey = k; return fired;
+}
 // nieuwe aankoop herkennen
 let lastAddKey = null, prevWaitLen = null, prevHadNow = null;
-function detectPurchase(d) {
+function detectPurchase(d, stil) {
   if (!d) return;
   let buyer = null, items = [];
   if ('last' in d) {
@@ -440,7 +516,7 @@ function detectPurchase(d) {
     }
     prevWaitLen = w; prevHadNow = hn;
   }
-  if (buyer && EFFECT_NIEUWE_AANKOOP) explode(buyer, items);
+  if (buyer && EFFECT_NIEUWE_AANKOOP && !stil) explode(buyer, items);   // tijdens het winnaar-effect geen aankoop-explosie
 }
 // De tool schrijft wachtrij_data.js naast deze banner; elke seconde opnieuw inlezen
 // (OBS opent lokale bestanden als http://absolute/..., een browser als file:///...)
@@ -449,7 +525,7 @@ function poll() {
   const old = document.getElementById('qdata'); if (old) old.remove();
   const sc = document.createElement('script'); sc.id = 'qdata';
   sc.src = 'wachtrij_data.js' + (qQuery ? '?t=' + Date.now() : '');
-  sc.onload = () => { try { detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  sc.onload = () => { let w = false; try { w = detectWinner(window.WACHTRIJ); } catch (e) {} try { if (w || Date.now() < winEnd) { detectPurchase(window.WACHTRIJ, true); } else detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
   sc.onerror = () => { if (!window.WACHTRIJ) qQuery = !qQuery; };
   document.body.appendChild(sc);
 }

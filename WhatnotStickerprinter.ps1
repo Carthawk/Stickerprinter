@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.16'
+$AppVersion = '3.19'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -58,11 +58,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -166,6 +166,35 @@ function Format-Money($m) {
     [void][double]::TryParse([string]$m.amount, [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$amt)
     $sym = switch ([string]$m.currency) { 'EUR' { $Euro } 'USD' { '$' } 'GBP' { [string][char]0x00A3 } default { "$($m.currency)" } }
     return $sym + ' ' + $amt.ToString('N2', [Globalization.CultureInfo]'nl-NL')
+}
+# ---------- Giveaway-winnaar (special effect in de banner) ----------
+$script:Winner = $null
+function Test-IsGiveaway($order, $data) {
+    try {
+        $words = @(([string]$script:Config.GiveawayWords).Split(',') | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
+        foreach ($t in @($data.Titles)) { $tl = ([string]$t).ToLower(); foreach ($w in $words) { if ($tl.Contains($w)) { return $true } } }
+        $amt = $null
+        if ($order.amounts -and $order.amounts.subtotal) { $a = 0.0; if ([double]::TryParse([string]$order.amounts.subtotal.amount, [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$a)) { $amt = $a } }
+        if ($amt -ne $null -and $amt -eq 0) { return $true }
+    } catch {}
+    return $false
+}
+function Get-GiveawayPrize($data) {
+    if (Test-IsGiftcard $data) { return [string]$script:Config.GiveawayPrize }
+    $t0 = [string](@($data.Titles)[0])
+    if ($t0) { $p = ($t0 -replace '(?i)give ?away', ' ').Trim(' ', '-', ':', '|', [char]0x2013); if ($p) { return $p } }
+    return [string]$script:Config.GiveawayPrize
+}
+function Test-IsGiftcard($data) {
+    foreach ($t in @($data.Titles)) { if (([string]$t) -match '(?i)gift ?card|cadeaukaart|cadeaubon') { return $true } }
+    return $false
+}
+function Set-Winner([string]$buyer, [string]$prize) {
+    if (-not $buyer) { return }
+    if ($buyer -notmatch '^@') { $buyer = '@' + $buyer.Trim() }
+    $script:Winner = [ordered]@{ buyer = $buyer; prize = $prize; time = (Get-Date).ToString('o') }
+    Write-Log "Giveaway-winnaar in de banner: $buyer ($prize)"
+    try { Refresh-Queue } catch {}
 }
 function Test-IsBreak($titles) {
     $words = @(([string]$script:Config.BreakWords).Split(',') | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
@@ -802,6 +831,17 @@ function Poll {
         $printError = $false
         foreach ($o in $new) {
             $data = New-LabelData $o
+            # Giveaway gewonnen? Dan krijgt de winnaar een eigen effect in de banner
+            if (Test-IsGiveaway $o $data) {
+                Write-Log ("Giveaway-order {0}: {1} | {2}" -f $o.id, $data.Buyer, (@($data.Titles) -join ' / '))
+                if ($o.buyer -and $o.buyer.username) { Set-Winner $data.Buyer (Get-GiveawayPrize $data) }
+                # Giftcard: niets te verpakken, dus geen label en niet in de wachtrij
+                if (Test-IsGiftcard $data) {
+                    Add-Row $data 'Giftcard (geen label)'
+                    [void]$script:Seen.Add([string]$o.id)
+                    continue
+                }
+            }
             # Zelfde koper in dezelfde show (bijv. meerdere spots in een break): geen extra sticker
             $bkey = $null
             if ($chkBuyer.Checked -and $data.IsBreak -and $o.show_id -and $o.buyer -and $o.buyer.username) { $bkey = ("B|{0}|{1}|{2}|{3}" -f $o.show_id, $script:Config.BreakRound, $data.BreakId, $o.buyer.username).ToLower() }
@@ -1696,7 +1736,7 @@ function Write-ObsFiles($cur, $wait) {
         # laatste nieuwe aankoop (voor het effect in de banner)
         $lastObj = $null
         if ($script:Queue.Count -gt 0) { $l = $script:Queue[$script:Queue.Count - 1]; $lastObj = [ordered]@{ buyer = [string]$l.Buyer; items = @($l.Items | ForEach-Object { [string]$_ }); time = [string]$l.Time + '|' + [string](@($l.Orders)[0]) } }
-        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; last = $lastObj; updated = (Get-Date).ToString('HH:mm:ss') }
+        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; last = $lastObj; winner = $script:Winner; updated = (Get-Date).ToString('HH:mm:ss') }
         $js = 'window.WACHTRIJ = ' + (ConvertTo-Json -InputObject $obj -Depth 5 -Compress) + ';'
         [System.IO.File]::WriteAllText((Join-Path $dir 'wachtrij_data.js'), $js, (New-Object System.Text.UTF8Encoding($false)))
         # Ook naast de banner, zodat de wachtrij in de horizontale banner komt
@@ -1791,7 +1831,17 @@ $chkQPrint.Checked = ($script:Config.PrintMode -eq 'queue')
 $chkQKeys = New-Object System.Windows.Forms.CheckBox; $chkQKeys.Text = 'Clicker werkt altijd (Page Up / Page Down)'; $chkQKeys.AutoSize = $true
 $chkQKeys.Checked = [bool]$script:Config.QueueHotkeys
 $chkQPrint.Margin = New-Object System.Windows.Forms.Padding(16, 6, 12, 0); $chkQKeys.Margin = New-Object System.Windows.Forms.Padding(0, 6, 0, 0)
-$flQOpt.Controls.AddRange(@($btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys))
+$btnQWin = New-QSmallBtn ([string][char]0x2605 + ' Giveaway-winnaar')
+$btnQWin.BackColor = [System.Drawing.Color]::FromArgb(110, 50, 190); $btnQWin.ForeColor = [System.Drawing.Color]::White
+$btnQWin.add_Click({
+    $name = [Microsoft.VisualBasic.Interaction]::InputBox("Gebruikersnaam van de winnaar (bijv. @sanne.tcg):", 'Giveaway-winnaar in de banner', '')
+    if (-not $name.Trim()) { return }
+    $prize = [Microsoft.VisualBasic.Interaction]::InputBox("Wat heeft de winnaar gewonnen?", 'Giveaway-winnaar in de banner', [string]$script:Config.GiveawayPrize)
+    if (-not $prize.Trim()) { $prize = [string]$script:Config.GiveawayPrize }
+    Set-Winner $name.Trim() $prize.Trim()
+    Set-Status ("Winnaar-effect gestart voor " + $name.Trim()) 'ok'
+})
+$flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys))
 $tipQ = New-Object System.Windows.Forms.ToolTip
 $tipQ.SetToolTip($chkQPrint, 'Aan: de sticker komt pas uit de printer als die koper aan de beurt is (Volgende of clicker). Uit: meteen bij elke verkoop.')
 $chkQPrint.add_CheckedChanged({

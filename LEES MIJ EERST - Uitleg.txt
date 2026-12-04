@@ -133,8 +133,16 @@ WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
   Hij wisselt af met de gewone banner-teksten. Bij "Volgende" springt de
   banner meteen naar de nieuwe koper en licht de naam goud op.
   Niemand in de wachtrij = alleen de gewone banner-teksten.
-  Bij elke nieuwe aankoop: een gouden explosie in de banner met
-  "NIEUWE AANKOOP!" en de naam van de koper (5 seconden).
+  Bij elke nieuwe aankoop: een effect in de banner met de naam van de koper
+  (5 seconden). Er zijn 5 effecten die om de beurt komen: gouden explosie,
+  vuurwerk, bliksem, confetti en fruitautomaat.
+- GIVEAWAY-WINNAAR: wint iemand een giveaway (bijv. een Whatnot giftcard), dan
+  krijgt de banner een eigen groot effect: "GIVEAWAY WINNAAR!" met de naam en
+  wat hij/zij wint (9 seconden). De tool herkent een giveaway-order vanzelf
+  (order van 0 euro, of 'giveaway'/'giftcard' in de titel). Komt er geen order
+  binnen (zoals soms bij een giftcard)? Klik dan in het tabblad Wachtrij op
+  "Giveaway-winnaar" en typ de naam.
+  Een gewonnen giftcard krijgt geen label en komt niet in de wachtrij.
   Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
   Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
   hit counter).
