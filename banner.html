@@ -197,6 +197,35 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 @keyframes wpulse { 50% { transform:scale(1.05); } }
 .win .wp { position:relative; margin-top:.2em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.65em; font-weight:900; letter-spacing:.1em; color:#f3e3ff; text-shadow:0 0 .5em rgba(190,120,255,.9), 0 .1em .2em #000; opacity:0; }
 .win.go .wp { animation:itin .5s ease 1.2s forwards; }
+/* ===== GRAPPIGE RENNERS (af en toe bij een nieuwe bestelling) ===== */
+.runner { position:absolute; z-index:9; left:-30%; bottom:3%; height:70%; pointer-events:none; display:none; }
+.runner .act { position:relative; height:100%; display:flex; align-items:flex-end; gap:.6em; }
+.runner svg { height:100%; width:auto; overflow:visible; filter:drop-shadow(0 .25em .35em rgba(0,0,0,.7)); }
+.runner.go { display:block; }
+.runner.go.r-wallet { animation:runL var(--rdur) linear forwards; }
+.runner.go.r-packs  { animation:runR var(--rdur) linear forwards; }
+.runner.go.r-cart   { animation:runCart var(--rdur) cubic-bezier(.3,.6,.4,1) forwards; }
+@keyframes runR { from { left:-30%; } to { left:106%; } }
+@keyframes runL { from { left:106%; } to { left:-30%; } }
+@keyframes runCart { 0% { left:-30%; } 28% { left:38%; } 34% { left:41%; } 72% { left:41%; } 100% { left:110%; } }
+.runner .hop { animation:hop .22s ease-in-out infinite alternate; }
+.runner .hop.b { animation-delay:-.11s; }
+@keyframes hop { from { transform:translateY(0) rotate(-3deg); } to { transform:translateY(-8%) rotate(4deg); } }
+.runner .l1, .runner .l2 { transform-box:fill-box; transform-origin:50% 0; animation:leg .22s ease-in-out infinite alternate; }
+.runner .l2 { animation-direction:alternate-reverse; }
+@keyframes leg { from { transform:rotate(-38deg); } to { transform:rotate(38deg); } }
+.runner .sweat { animation:sweat .5s ease-in infinite; }
+@keyframes sweat { from { transform:translate(0,0); opacity:1; } to { transform:translate(8px,14px); opacity:0; } }
+.runner.r-cart .cartbody { transform-box:fill-box; transform-origin:50% 100%; animation:cartskid var(--rdur) linear forwards; }
+@keyframes cartskid { 0%,26% { transform:rotate(0); } 29% { transform:rotate(-9deg); } 33% { transform:rotate(4deg); } 36%,72% { transform:rotate(0); } 76% { transform:rotate(6deg); } 82%,100% { transform:rotate(3deg); } }
+.runner.r-cart .wheel { transform-box:fill-box; transform-origin:50% 50%; animation:spin .25s linear infinite; }
+.bubble { position:absolute; bottom:62%; white-space:nowrap; font-family:'Segoe UI', Arial, sans-serif; font-weight:900; font-size:1.35em; letter-spacing:.02em;
+  color:#1a1108; background:#fff; border:.13em solid #1a1108; border-radius:.9em; padding:.25em .7em; box-shadow:0 .2em .4em rgba(0,0,0,.6); transform:scale(0); }
+.bubble.on { animation:bub .35s cubic-bezier(.2,1.7,.4,1) forwards; }
+@keyframes bub { to { transform:scale(1); } }
+.bubble.rt { left:88%; } .bubble.lt { right:88%; }
+.bubble.rt:after, .bubble.lt:after { content:''; position:absolute; bottom:-.55em; width:.8em; height:.8em; background:#fff; border-right:.13em solid #1a1108; border-bottom:.13em solid #1a1108; transform:rotate(45deg); }
+.bubble.rt:after { left:.8em; } .bubble.lt:after { right:.8em; }
 #fx { position:absolute; inset:0; width:100%; height:100%; z-index:8; pointer-events:none; }
 @keyframes qpop { 0% { transform:scale(.85); filter:drop-shadow(0 0 0 rgba(232,190,92,0)) brightness(1); } 45% { transform:scale(1.08); filter:drop-shadow(0 0 1.2em rgba(255,215,120,.95)) brightness(1.35); } 100% { transform:scale(1); } }
 </style>
@@ -217,6 +246,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
   <div class="win" id="win"><div class="bg"></div><div class="beam b1"></div><div class="beam b2"></div>
     <div class="gc l"><b>GIFTCARD</b><i>&euro;</i></div><div class="gc r"><b>GIFTCARD</b><i>&euro;</i></div><div class="flash"></div>
     <div class="wk">GIVEAWAY WINNAAR!</div><div class="wn" id="winName"></div><div class="wp" id="winPrize"></div></div>
+  <div class="runner" id="runner"></div>
   <canvas id="fx"></canvas>
 </div>
 <script>
@@ -247,6 +277,15 @@ const EFFECT_STIJL = 'wissel';
 /* GIVEAWAY-WINNAAR: eigen groot effect als de tool een giveaway-winnaar doorgeeft */
 const WINNAAR_EFFECT = true;
 const WINNAAR_SECONDEN = 9;
+/* VERZAMELAAR MET WINKELKAR: rent door de banner bij een nieuwe aankoop
+   RENNER_BIJ_EFFECT: bij welk van de 5 aankoop-effecten hij komt (1-5), 0 = uit
+   GRAPJES: wat hij roept (er wordt steeds een willekeurige gekozen)              */
+const RENNER = 'karretje';
+const RENNER_BIJ_EFFECT = 1;
+const RENNER_TEKST = false;   // true = hij roept een grapje in een tekstballon
+const GRAPJES = {
+  karretje: ['UIT DE WEG! VERSE PACKS!', 'PIEP PIEP, HIER KOMT DE BUIT!', 'GEEN REMMEN, WEL PACKS!', 'SNELLER DAN POSTNL!', 'NOG EEN RONDJE, KASSA!', 'MIJN PORTEMONNEE HUILT, IK NIET!']
+};
 const EFFECT_TEKSTEN = { 1: 'NIEUWE AANKOOP!', 2: 'GEKOCHT!', 3: 'NIEUWE AANKOOP!', 4: 'BEDANKT VOOR JE AANKOOP!', 5: 'NIEUWE BESTELLING!' };
 const SLIDES = [
   { kicker: 'ZATERDAG 5 DEC \u2022 17:00', head: 'PACKJESAVOND!', subs: ['WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', 'BOOKMARK DE SHOW VAN MORGEN!'], seconden: 10, icoon: 'cadeau', kleur: '#ff6b5a' },
@@ -458,6 +497,8 @@ function explode(buyer, items) {
   boom.className = 'boom go s' + st;
   if (st === 1 || st === 5) banner.classList.add('shake'); else if (st === 3) banner.classList.add('shake3');
   FX[st](); fxStart();
+  // af en toe rent er meteen een grappige renner door het effect heen
+  if (RENNER && st === RENNER_BIJ_EFFECT) setTimeout(() => startRunner('karretje'), 350);
   boomUntil = Date.now() + EFFECT_SECONDEN * 1000;
   clearTimeout(timer);
   // vlak voor het einde de wachtrij eronder klaarzetten, zodat die tevoorschijn komt
@@ -468,6 +509,49 @@ function explode(buyer, items) {
       if (qActive) timer = setTimeout(next, SECONDEN_WACHTRIJ * 1000); else next();
     }, 700);
   }, Math.max(0, EFFECT_SECONDEN * 1000 - 700));
+}
+// ---------- grappige renners ----------
+const RUNNERS = { karretje: '<svg viewBox="0 0 230 120"><path d="M-34 52 L-8 52 M-44 68 L-14 68 M-30 84 L-6 84" stroke="#ffe08a" stroke-width="3" stroke-linecap="round" opacity=".8"/><g class="hop"><g class="l1"><line x1="44" y1="78" x2="38" y2="104" stroke="#2a2a33" stroke-width="9" stroke-linecap="round"/><rect x="28" y="100" width="20" height="9" rx="4" fill="#17131c" stroke="#e8be5c" stroke-width="1.5"/><path d="M32 104 L44 104" stroke="#e8be5c" stroke-width="1.8"/></g><g class="l2"><line x1="50" y1="78" x2="56" y2="104" stroke="#2a2a33" stroke-width="9" stroke-linecap="round"/><rect x="48" y="100" width="20" height="9" rx="4" fill="#17131c" stroke="#e8be5c" stroke-width="1.5"/><path d="M52 104 L64 104" stroke="#e8be5c" stroke-width="1.8"/></g><path d="M34 82 Q30 56 46 40 L64 44 Q72 62 62 84 Z" fill="#17131c" stroke="#e8be5c" stroke-width="2.5"/><circle cx="52" cy="62" r="7" fill="#e8be5c"/><path d="M50 58 L50 63 M54 58 L54 63 M48 63 L56 63 L52 68 Z" stroke="#17131c" stroke-width="1.6" fill="#17131c"/><path d="M60 50 L80 58 L92 55" stroke="#e8be5c" stroke-width="8.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M89 55.5 L93 54.5" stroke="#17131c" stroke-width="8.5" stroke-linecap="round"/><circle cx="96" cy="54" r="4.5" fill="#f1c27d"/><circle cx="62" cy="28" r="13" fill="#f1c27d" stroke="#a8763a" stroke-width="1.5"/><path d="M49 24 Q50 11 63 11 Q76 11 76 24 Z" fill="#17131c" stroke="#e8be5c" stroke-width="1.8"/><path d="M70 22 Q84 20 90 25 Q82 27 70 26 Z" fill="#e8be5c" stroke="#a8761c" stroke-width="1.3"/><circle cx="66" cy="17" r="3.6" fill="#e8be5c"/><path d="M65 15.5 L65 17.5 M67 15.5 L67 17.5 M64.3 17.5 L67.7 17.5 L66 19.5 Z" stroke="#17131c" stroke-width=".9" fill="#17131c"/><circle cx="68" cy="31" r="2.2" fill="#120c05"/><path d="M62 36 Q69 42 75 35" stroke="#120c05" stroke-width="2.2" fill="#fff" stroke-linecap="round"/><path class="sweat" d="M50 30 q3 6 0 8 q-3 -2 0 -8z" fill="#8fd3ff"/></g><g class="cartbody"><rect x="104" y="18" width="34" height="26" rx="2" fill="#6d2bd6" stroke="#ffd34d" stroke-width="2"/><rect x="104" y="18" width="34" height="6" fill="#ffd34d"/><rect x="140" y="12" width="38" height="32" rx="2" fill="#c0392b" stroke="#fff1b8" stroke-width="2"/><rect x="140" y="12" width="38" height="7" fill="#fff1b8"/><polygon points="159,24 162,31 170,31 164,35 166,42 159,38 152,42 154,35 148,31 156,31" fill="#ffd34d"/><rect x="180" y="20" width="26" height="24" rx="2" fill="#2b5bd6" stroke="#ffd34d" stroke-width="2"/><rect x="180" y="20" width="26" height="5" fill="#ffd34d"/><rect x="122" y="2" width="30" height="20" rx="2" fill="#2e9b52" stroke="#fff1b8" stroke-width="2" transform="rotate(-8 137 12)"/><rect x="160" y="-4" width="12" height="20" rx="1.5" fill="#ff8a3d" stroke="#fff" stroke-width="1.5" transform="rotate(14 166 6)"/><rect x="112" y="4" width="10" height="16" rx="1.5" fill="#fff" stroke="#999" stroke-width="1.2" transform="rotate(-22 117 12)"/><path d="M96 54 L102 44 L212 44 L202 86 L110 86 Z" fill="rgba(200,210,225,.18)" stroke="#d9e2ee" stroke-width="4.5" stroke-linejoin="round"/><path d="M106 58 L208 58 M108 72 L205 72 M130 44 L132 86 M156 44 L156 86 M182 44 L180 86" stroke="#d9e2ee" stroke-width="2.2"/><path d="M110 86 L106 96 L204 96" stroke="#d9e2ee" stroke-width="3" fill="none"/><g class="wheel"><circle cx="118" cy="104" r="9" fill="#222" stroke="#999" stroke-width="3"/><path d="M112 104 L124 104" stroke="#999" stroke-width="2"/></g><g class="wheel"><circle cx="194" cy="104" r="9" fill="#222" stroke="#999" stroke-width="3"/><path d="M188 104 L200 104" stroke="#999" stroke-width="2"/></g></g></svg>' };
+const RUNCLS = { karretje: 'r-cart' };
+const RUNDUR = { karretje: 4.4 };
+const runEl = document.getElementById('runner');
+let runNr = 0, runUntil = 0;
+function pickJoke(list) { return list[Math.floor(Math.random() * list.length)]; }
+function startRunner(kind) {
+  if (!kind) { if (!RENNER) return; kind = RENNER; }
+  if (!RUNNERS[kind]) return;
+  const dur = RUNDUR[kind];
+  let bubbles = '';
+  if (kind === 'portemonnee') bubbles = '<div class="bubble lt" style="bottom:70%">' + esc(pickJoke(GRAPJES.portemonnee)) + '</div>';
+  else if (kind === 'pakjes') { const j = pickJoke(GRAPJES.pakjes); bubbles = '<div class="bubble rt b1" style="left:auto;right:-2%;bottom:84%">' + esc(j[0]) + '</div><div class="bubble lt b2" style="right:52%;bottom:84%">' + esc(j[1]) + '</div>'; }
+  else if (RENNER_TEKST) bubbles = '<div class="bubble rt" style="left:auto;right:-4%;bottom:96%">' + esc(pickJoke(GRAPJES.karretje)) + '</div>';
+  runEl.innerHTML = '<div class="act">' + RUNNERS[kind] + bubbles + '</div>';
+  runEl.className = 'runner'; void runEl.offsetWidth;
+  runEl.style.setProperty('--rdur', dur + 's');
+  runEl.className = 'runner go ' + RUNCLS[kind];
+  const bs = runEl.querySelectorAll('.bubble');
+  if (kind === 'pakjes') { setTimeout(() => bs[0] && bs[0].classList.add('on'), 500); setTimeout(() => bs[1] && bs[1].classList.add('on'), 1500); }
+  else if (kind === 'karretje') setTimeout(() => bs[0] && bs[0].classList.add('on'), dur * 1000 * .3);
+  else setTimeout(() => bs[0] && bs[0].classList.add('on'), 450);
+  runUntil = Date.now() + dur * 1000;
+  const t0 = Date.now();
+  if (!fxOn) fxSize();
+  const trail = () => {
+    if (Date.now() > runUntil) { runEl.className = 'runner'; runEl.innerHTML = ''; return; }
+    const br = banner.getBoundingClientRect(), rr = runEl.getBoundingClientRect(), sx = fx.width / br.width, U = fx.width / 1080;
+    const f = (Date.now() - t0) / (dur * 1000);
+    if (kind === 'portemonnee') {          // munten vallen eruit
+      if (Math.random() < .25) spark({ x: (rr.right - br.left - rr.height * .2) * sx, y: (rr.top - br.top + rr.height * .5) * sx, vx: rnd(1, 3) * U, vy: -rnd(2, 4) * U, g: .16 * U, r: rnd(4, 5.5) * U, c: '#ffd34d', life: 70, coin: true, rot: rnd(0, 6), vr: rnd(.2, .35), drag: .99 });
+    } else if (kind === 'karretje') {      // remsporen/rook bij het remmen en optrekken
+      if ((f > .26 && f < .4) || (f > .7 && f < .8)) for (let k = 0; k < 3; k++) spark({ x: (rr.left - br.left + rr.height * .45) * sx + rnd(-10, 10) * U, y: (rr.bottom - br.top - 4) * sx, vx: -rnd(.5, 2.5) * U, vy: -rnd(.2, 1.2) * U, g: -.01 * U, r: rnd(4, 8) * U, c: 'rgba(220,220,220,.55)', life: rnd(25, 45), drag: .97 });
+      else if (Math.random() < .12) spark({ x: (rr.left - br.left + rr.width * .7) * sx, y: (rr.top - br.top + rr.height * .1) * sx, vx: -rnd(1, 3) * U, vy: -rnd(2, 4) * U, g: .13 * U, r: rnd(4, 6) * U, c: ['#ffffff', '#ffe08a', '#c58cff', '#8fd3ff'][Math.floor(rnd(0, 4))], life: 70, conf: true, rot: rnd(0, 6), vr: rnd(-.3, .3) });
+      else if (Math.random() < .5) spark({ x: (rr.left - br.left) * sx, y: (rr.top - br.top + rr.height * rnd(.3, .8)) * sx, vx: -rnd(1, 3) * U, vy: 0, g: 0, r: rnd(1, 2) * U, c: '#ffe08a', life: 18 });
+    } else if (Math.random() < .3) {         // stofwolkjes achter de pakjes
+      spark({ x: (rr.left - br.left + rr.height * .3) * sx, y: (rr.bottom - br.top - 3) * sx, vx: -rnd(.5, 1.5) * U, vy: -rnd(.1, .6) * U, g: 0, r: rnd(3, 6) * U, c: 'rgba(230,220,200,.45)', life: rnd(20, 35), drag: .97 });
+    }
+    fxStart(); requestAnimationFrame(trail);
+  };
+  requestAnimationFrame(trail);
 }
 // ---------- giveaway-winnaar ----------
 const winEl = document.getElementById('win');
