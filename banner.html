@@ -412,13 +412,13 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
    rood: true  = grote tekst in een rood vak (voor acties)
    icoon: 'agenda', 'shop', 'instagram', 'cadeau', 'ster', 'euro'
    kleur: kleur van het kopje en het icoon                        */
-const SECONDEN_PER_SLIDE = 7;
+const SECONDEN_PER_SLIDE = 5;
 /* WACHTRIJ IN DE BANNER (gegevens komen uit de tool)
    WACHTRIJ_TONEN: true = wachtrij komt in de banner zodra er iemand aan de beurt is
    WACHTRIJ_TUSSENDOOR: true = na elke reclame-slide weer de wachtrij (false = 1x per rondje)
    AANTAL_DAARNA: hoeveel namen achter 'DAARNA'                               */
 const WACHTRIJ_TONEN = true;
-const SECONDEN_WACHTRIJ = 14;   // hoe lang de wachtrij blijft staan (andere slides: SECONDEN_PER_SLIDE)
+const SECONDEN_WACHTRIJ = 15;   // hoe lang de wachtrij blijft staan (andere slides: SECONDEN_PER_SLIDE)
 const WACHTRIJ_TUSSENDOOR = true;
 const AANTAL_DAARNA = 3;
 const SECONDEN_GEKOCHT = 6;   // zo lang staat 'KOCHT: ...' er, daarna wisselt het met 'DAARNA: ...'
@@ -449,15 +449,15 @@ const GRAPJES = {
 };
 const EFFECT_TEKSTEN = { 1: 'NIEUWE AANKOOP!', 2: 'GEKOCHT!', 3: 'NIEUWE AANKOOP!', 4: 'BEDANKT VOOR JE AANKOOP!', 5: 'NIEUWE BESTELLING!', 6: 'NIEUWE AANKOOP!', 7: 'GEKOCHT!', 8: 'NIEUWE BESTELLING!', 9: 'NIEUWE AANKOOP!', 10: 'KA-CHING!' };
 const SLIDES = [
-  { kicker: 'BUYERS GIVEAWAY \u2022 22:30', head: 'DOE NU EEN AANKOOP!', sub: 'EN JOIN DE BUYERS GIVEAWAY OM 22:30', product: 'etb30', icoon: 'cadeau', kleur: '#e8be5c' },
+  { kicker: 'BUYERS GIVEAWAY \u2022 22:30', head: 'DOE NU EEN AANKOOP!', sub: 'EN JOIN DE BUYERS GIVEAWAY OM 22:30', product: 'etb30', seconden: 15, icoon: 'cadeau', kleur: '#e8be5c' },
   { kicker: 'VANAVOND \u2022 VANAF 17:00', head: 'PACKJESAVOND!', sint: true, sub: 'WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', icoon: 'cadeau', kleur: '#ff6b5a' },
   { kicker: '30TH CELEBRATION', head: 'RGB CHASE #5', sub: 'WIE PAKT DE VOLGENDE!', kaarten: ['rood', 'groen', 'blauw'], rgb: true, kleur: '#e8be5c' },
-  { kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
-  { kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', icoon: 'cadeau', kleur: '#ff6b5a' },
-  { kicker: 'ONZE SHOP',    head: 'NEEM EEN KIJKJE IN DE SHOP', sub: 'DE SCHERPSTE PRIJZEN!', scene: true, seconden: 9, icoon: 'shop', kleur: '#b48cff' },
+  { uit: true, kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
+  { uit: true, kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', icoon: 'cadeau', kleur: '#ff6b5a' },
+  { kicker: 'ONZE SHOP',    head: 'NEEM EEN KIJKJE IN DE SHOP', sub: 'DE SCHERPSTE PRIJZEN!', scene: true, icoon: 'shop', kleur: '#b48cff' },
   { kicker: 'TEVREDEN MET JE BESTELLING?', head: 'LAAT EEN REVIEW ACHTER!', sub: 'DAT HELPT ONS ENORM \u2022 BEDANKT!', sterren: true, icoon: 'ster', kleur: '#e8be5c' },
   { kicker: 'SOCIAL MEDIA', head: 'VERGEET NIET TE VOLGEN!', sub: 'INSTAGRAM: @THETCGPLUGNL',   icoon: 'instagram', kleur: '#5fc8ff' },
-];
+].filter(s => !s.uit);   /* uit: true = slide staat tijdelijk uit */
 /* ================================================== */
 /* kaarten voor slides met 'kaarten' (afbeeldingen zitten in dit bestand) */
 const KAARTEN = {
@@ -532,7 +532,7 @@ function show(k, acc) {
       const cx = (r.right - br.left - r.width * .44) * sx, cy = (r.top - br.top + r.height * .36) * sx;
       for (let i = 0; i < 26; i++) spark({ x: cx, y: cy, vx: rnd(-4, 4) * U, vy: -rnd(3, 8) * U, g: .14 * U, r: rnd(4, 6.5) * U, c: ['#6d2bd6', '#c0392b', '#2b5bd6', '#ffd34d', '#2e9b52'][i % 5], life: 90, conf: true, rot: rnd(0, 6), vr: rnd(-.3, .3) });
       for (let i = 0; i < 30; i++) spark({ x: cx, y: cy, vx: rnd(-2, 2) * U, vy: -rnd(1, 4) * U, g: .09 * U, r: rnd(2, 3.2) * U, c: ['#8a5a2b', '#a8703a', '#6d4420'][i % 3], life: 70 });
-      burstAt(cx, cy, 60, GOLD, 7, U, false); fxStart(); }, 5200);
+      burstAt(cx, cy, 60, GOLD, 7, U, false); fxStart(); }, 3000);
   }
   fanEls.forEach((f, n) => { if (f) f.classList.toggle('on', n === k); });
   iconbox.style.opacity = (k < fanEls.length && fanEls[k]) ? 0 : 1;
