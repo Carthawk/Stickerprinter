@@ -290,6 +290,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .win .gc i { position:absolute; right:.6em; bottom:.35em; font-style:normal; font-size:2.6em; font-weight:900; color:#2b1145; }
 .win .gc:after { content:''; position:absolute; inset:0; border-radius:.8em; background:linear-gradient(110deg, transparent 30%, rgba(255,255,255,.65) 45%, transparent 60%); background-size:250% 100%; animation:gcshine 2.4s linear infinite; }
 @keyframes gcshine { from { background-position:150% 0; } to { background-position:-100% 0; } }
+.win.nogc .gc { display:none; }
 .win .gc.l { left:3%; } .win .gc.r { right:3%; }
 .win.go .gc.l { animation:gcl 1s cubic-bezier(.2,1.4,.4,1) .5s forwards, gcfloat 2.4s ease-in-out 1.6s infinite; }
 .win.go .gc.r { animation:gcr 1s cubic-bezier(.2,1.4,.4,1) .7s forwards, gcfloat 2.4s ease-in-out 1.9s infinite; }
@@ -822,6 +823,7 @@ function winnerEffect(buyer, prize) {
   winEl.style.setProperty('--wdur', WINNAAR_SECONDEN + 's');
   boom.className = 'boom';                      // een lopend aankoop-effect maakt plaats
   winEl.classList.remove('go'); banner.classList.remove('shake', 'shake3'); void winEl.offsetWidth;
+  winEl.classList.toggle('nogc', !/gift ?card|cadeaukaart|cadeaubon/i.test(prize || ''));   // giftcards alleen tonen als er een giftcard gewonnen is
   winEl.classList.add('go'); banner.classList.add('shake');
   const [W, H, U] = fxSize();
   burstAt(W / 2, H / 2, 260, GOLD, 14, U, true);
