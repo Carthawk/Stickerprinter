@@ -25,7 +25,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .brand .t2 { margin-top:.3em; font-family:'Segoe UI', Arial, sans-serif; font-size:1.2em; font-weight:900; letter-spacing:.16em; color:#ffffff; text-shadow:0 .1em .35em rgba(0,0,0,.95); }
 .brand .t2 .dot { display:inline-block; width:.8em; height:.8em; border-radius:50%; background:#ff3b3b; box-shadow:0 0 .8em #ff3b3b; margin-right:.6em; vertical-align:middle; animation:pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity:.35; } }
-.divider { position:absolute; left:31%; top:14%; bottom:14%; width:.25em; background:linear-gradient(180deg,transparent,#c4922f,transparent); }
+.divider { display:none; position:absolute; left:31%; top:14%; bottom:14%; width:.25em; background:linear-gradient(180deg,transparent,#c4922f,transparent); }
 .stage { position:absolute; left:32.5%; right:15.5%; top:0; bottom:0; }
 .slide { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
   opacity:0; filter:blur(1.2em); transform:scale(1.04); transition:opacity .9s ease, filter .9s ease, transform .9s ease; }
@@ -99,6 +99,15 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .fan.xmas.gooi .throw { animation:throw .45s cubic-bezier(.3,.1,.3,1); }
 @keyframes throw { 0% { transform:rotate(-70deg); } 35% { transform:rotate(-95deg); } 70% { transform:rotate(30deg); } 100% { transform:rotate(0); } }
 .fan.xmas.leeg .ball { opacity:0; }
+.slide.winter .head { background:linear-gradient(180deg,#ffffff 0%,#e6f4ff 40%,#9fd6ff 62%,#ffffff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 .15em rgba(160,215,255,.9)) drop-shadow(0 .06em .05em #05101c); }
+.slide.winter .kicker { color:#cfeaff; }
+.slide.winter .sub { color:#eaf6ff; }
+.snowbank { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; transition:opacity .8s ease; border-radius:1.6em; overflow:hidden; }
+.banner.wintermode .snowbank { opacity:0; }   /* sneeuwranden uit */
+.snowbank svg { position:absolute; left:0; width:100%; }
+.snowbank .top { top:0; height:26%; } .snowbank .bot { bottom:0; height:22%; }
+.banner.wintermode .glowwin { opacity:1; }
 .snowfx { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; border-radius:1.6em; }
 .runner.r-slee { bottom:16%; height:64%; }
 .runner.go.r-slee { animation:runR var(--rdur) linear forwards; }
@@ -416,6 +425,7 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
   <div class="runner" id="runner"></div>
   <div class="hostflash" id="hostflash"></div>
   <div class="hunt" id="hunt"></div>
+  <div class="snowbank"><svg class="top" viewBox="0 0 1080 36" preserveAspectRatio="none"><path d="M0 0 L1080 0 L1080 10 Q1040 18 1000 10 Q960 20 920 9 Q880 17 840 10 Q800 19 760 9 Q720 18 680 10 Q640 20 600 9 Q560 17 520 10 Q480 19 440 9 Q400 18 360 10 Q320 20 280 9 Q240 17 200 10 Q160 19 120 9 Q80 18 40 10 Q20 16 0 10 Z" fill="#f6fbff" opacity=".95"/><path d="M70 12 L75 28 L80 12 Z" fill="#dff1ff" opacity=".9"/><path d="M150 12 L155 22 L160 12 Z" fill="#dff1ff" opacity=".9"/><path d="M230 12 L235 32 L240 12 Z" fill="#dff1ff" opacity=".9"/><path d="M330 12 L335 24 L340 12 Z" fill="#dff1ff" opacity=".9"/><path d="M410 12 L415 30 L420 12 Z" fill="#dff1ff" opacity=".9"/><path d="M500 12 L505 21 L510 12 Z" fill="#dff1ff" opacity=".9"/><path d="M590 12 L595 29 L600 12 Z" fill="#dff1ff" opacity=".9"/><path d="M690 12 L695 24 L700 12 Z" fill="#dff1ff" opacity=".9"/><path d="M780 12 L785 32 L790 12 Z" fill="#dff1ff" opacity=".9"/><path d="M870 12 L875 22 L880 12 Z" fill="#dff1ff" opacity=".9"/><path d="M960 12 L965 28 L970 12 Z" fill="#dff1ff" opacity=".9"/><path d="M1030 12 L1035 23 L1040 12 Z" fill="#dff1ff" opacity=".9"/></svg><svg class="bot" viewBox="0 0 1080 30" preserveAspectRatio="none"><path d="M0 30 L0 16 Q60 4 130 14 Q200 24 280 12 Q360 2 440 13 Q520 22 600 11 Q680 2 760 14 Q840 24 920 12 Q1000 3 1080 14 L1080 30 Z" fill="#f6fbff" opacity=".95"/></svg></div>
   <canvas id="fx"></canvas>
 </div>
 <script>
@@ -464,8 +474,8 @@ const SLIDES = [
   { uit: true, kicker: 'WIN EEN TOPVAULT BINDER', head: 'DOE NU EEN AANKOOP!', sub: 'EN JOIN DE BUYERS GIVEAWAY OM 00:15', product: 'topvault', seconden: 15, icoon: 'cadeau', kleur: '#e8be5c' },
   { uit: true, kicker: 'VANAVOND \u2022 VANAF 17:00', head: 'PACKJESAVOND!', sint: true, sub: 'WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', icoon: 'cadeau', kleur: '#ff6b5a' },
   { kicker: '30TH CELEBRATION', head: 'RGB CHASE #5', sub: 'WIE PAKT DE VOLGENDE!', kaarten: ['rood', 'groen', 'blauw'], rgb: true, kleur: '#e8be5c' },
-  { uit: true, kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!',      icoon: 'agenda',    kleur: '#e8be5c' },
-  { uit: true, kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', icoon: 'cadeau', kleur: '#ff6b5a' },
+  { kicker: 'ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'agenda', kleur: '#8fd3ff' },
+  { kicker: 'ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'cadeau', kleur: '#8fd3ff' },
   { kicker: 'ONZE SHOP',    head: 'NEEM EEN KIJKJE IN DE SHOP', sub: 'DE SCHERPSTE PRIJZEN!', slee: true, icoon: 'shop', kleur: '#b48cff' },
   { kicker: 'TEVREDEN MET JE BESTELLING?', head: 'LAAT EEN REVIEW ACHTER!', sub: 'DAT HELPT ONS ENORM \u2022 BEDANKT!', sterren: true, icoon: 'ster', kleur: '#e8be5c' },
   { kicker: 'SOCIAL MEDIA', head: 'VERGEET NIET TE VOLGEN!', sub: 'INSTAGRAM: @THETCGPLUGNL',   kerst: true, icoon: 'instagram', kleur: '#5fc8ff' },
@@ -535,6 +545,7 @@ const QI = slideEls.length - 1;
 let qHasItems = false, qAltTimer = null;
 let qActive = false, qKey = null, cur = -1, promo = -1, timer = null, boomUntil = 0;
 function show(k, acc) {
+  banner.classList.toggle('wintermode', k !== QI && k >= 0 && k < SLIDES.length && !!SLIDES[k].winter);
   if (k === QI && cur !== QI) qSubCycle();
   if (k !== QI && k !== cur && k >= 0 && k < SLIDES.length && SLIDES[k].flits) setTimeout(hostFlits, 250);
   if (k !== QI && k !== cur && k >= 0 && k < SLIDES.length && SLIDES[k].slee && Date.now() > runUntil) setTimeout(() => startRunner('slee'), 300);
@@ -837,11 +848,12 @@ if (SNEEUW) {
   const sc = document.createElement('canvas'); sc.className = 'snowfx'; banner.appendChild(sc);
   const sx = sc.getContext('2d'); let flakes = [];
   const init = () => { sc.width = sc.clientWidth * (window.devicePixelRatio || 1); sc.height = sc.clientHeight * (window.devicePixelRatio || 1);
-    const U = sc.width / 1080; flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * sc.width, y: Math.random() * sc.height, r: (0.8 + Math.random() * 2.2) * U, v: (0.25 + Math.random() * 0.6) * U, ph: Math.random() * 6, a: .45 + Math.random() * .45, star: Math.random() < .18 })); };
+    const U = sc.width / 1080; flakes = Array.from({ length: 160 }, () => ({ x: Math.random() * sc.width, y: Math.random() * sc.height, r: (0.8 + Math.random() * 2.2) * U, v: (0.25 + Math.random() * 0.6) * U, ph: Math.random() * 6, a: .45 + Math.random() * .45, star: Math.random() < .18 })); };
   init(); window.addEventListener('resize', init);
   (function snow() {
     sx.clearRect(0, 0, sc.width, sc.height); const U = sc.width / 1080;
-    for (const f of flakes) {
+    const n = banner.classList.contains('wintermode') ? flakes.length : 70;
+    for (let i = 0; i < n; i++) { const f = flakes[i];
       f.y += f.v; f.ph += .02; f.x += Math.sin(f.ph) * .35 * U;
       if (f.y > sc.height + 5) { f.y = -5; f.x = Math.random() * sc.width; }
       sx.globalAlpha = f.a; sx.fillStyle = '#fff'; sx.strokeStyle = '#fff';
