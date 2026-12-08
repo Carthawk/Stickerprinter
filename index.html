@@ -60,6 +60,8 @@
       <button class="big" id="bHit">HIT<br>COUNTER</button>
       <button class="big" id="bBan">BANNER</button>
     </div>
+    <div style="height:12px"></div>
+    <button class="big" id="bBrk" style="width:100%">BREAK-OVERLAY</button>
     <div style="height:14px"></div>
     <div class="card">
       <div class="label">Banner</div>
@@ -107,6 +109,7 @@ async function send(cmd, label) {
 }
 $('bHit').onclick = () => send('hit', 'Hit counter wordt getoond...');
 $('bBan').onclick = () => send('banner', 'Banner wordt getoond...');
+$('bBrk').onclick = () => send('break', 'Break-overlay wordt getoond...');
 $('bBanUpd').onclick = () => send('bannerupdate', 'Nieuwe banner wordt opgehaald...');
 $('bBanPrev').onclick = () => { if (confirm('De vorige banner terugzetten?')) send('bannerprev', 'Vorige banner wordt teruggezet...'); };
 $('bPing').onclick = () => send('ping', 'Status opvragen...');
@@ -127,9 +130,9 @@ async function poll() {
 function render(st, when) {
   if (!st) { $('now').textContent = '–'; $('meta').innerHTML = '<span class="dot"></span>Nog geen bericht van de stream-pc. Staat de stickerprinter aan, met dezelfde code?'; return; }
   const ageMin = (Date.now() / 1000 - when) / 60;
-  const shown = st.shown === 'hit' ? 'Hit counter' : st.shown === 'banner' ? 'Banner' : 'Onbekend';
+  const shown = st.shown === 'hit' ? 'Hit counter' : st.shown === 'banner' ? 'Banner' : st.shown === 'break' ? 'Break-overlay' : 'Onbekend';
   $('now').textContent = shown;
-  $('bHit').classList.toggle('on', st.shown === 'hit'); $('bBan').classList.toggle('on', st.shown === 'banner');
+  $('bHit').classList.toggle('on', st.shown === 'hit'); $('bBan').classList.toggle('on', st.shown === 'banner'); $('bBrk').classList.toggle('on', st.shown === 'break');
   const dot = ageMin < 12 ? 'ok' : 'old';
   const t = new Date(when * 1000).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   $('meta').innerHTML = '<span class="dot ' + dot + '"></span>' + (ageMin < 12 ? 'Online' : 'Laatst gezien') + ' · ' + t + ' · versie ' + (st.v || '?') + (st.note ? '<br>' + st.note : '') + (st.flash ? '<br>Er loopt een flashsale' : '');

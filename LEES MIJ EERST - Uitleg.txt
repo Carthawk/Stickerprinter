@@ -239,3 +239,21 @@ HANDIG
       %APPDATA%\WhatnotStickerprinter\flash_banner.txt
     In OBS/Streamlabs: voeg een Tekst-bron toe, kies "Lees uit bestand"
     en selecteer dit bestand. Zonder flashsale is het bestand leeg.
+
+BREAK-OVERLAY (vanaf versie 3.20)
+- Het break-dashboard staat online: https://thetcgplug-break.thetcgplug.workers.dev/
+  Gebruik daar NIET de stickerprinter-pagina (/printer): de labels komen al uit
+  deze tool. Anders krijg je dubbele labels.
+- Zet de overlay van het break-dashboard in OBS als Browser-bron (1080 x 1920),
+  in DEZELFDE scene als de hit counter en de banner. Geef hem een duidelijke
+  naam, bijv. "Break overlay".
+- In de tool: tabblad 'OBS / afstand' > 'Verbinden + bronnen ophalen' en kies bij
+  'Bron break-overlay' de juiste bron.
+- Wisselen: knop TOON BREAK-OVERLAY in de tool, of BREAK-OVERLAY op de telefoon.
+  Dan staat alleen de break-overlay in beeld (banner en hit counter uit).
+  Met BANNER of HIT COUNTER ga je weer terug.
+- Tijdens de break doet de break-overlay de giveaway-winnaar. De wachtrij en de
+  aankoop-effecten zitten in de banner en zijn dan niet in beeld; de labels
+  komen gewoon uit de printer.
+- Liever met OBS-scenes? Maak een scene "Break" met de overlay en zonder banner
+  en klik in OBS op die scene. Kan allebei.

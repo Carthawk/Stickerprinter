@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.19'
+$AppVersion = '3.20'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -58,11 +58,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; ObsBreakSource = ''; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','ObsBreakSource','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -2384,24 +2384,28 @@ function Get-ObsScene { return [string](Obs-Request 'GetCurrentProgramScene' $nu
 
 function Set-OverlayShown([string]$which, [bool]$quiet = $false) {
     try {
-        $hit = [string]$cmbObsHit.Text; $ban = [string]$cmbObsBan.Text
+        $hit = [string]$cmbObsHit.Text; $ban = [string]$cmbObsBan.Text; $brk = [string]$cmbObsBreak.Text
         if (-not $hit -or -not $ban) { throw 'Kies eerst welke bron de hit counter is en welke de banner.' }
+        if ($which -eq 'break' -and -not $brk) { throw "Kies eerst welke bron de break-overlay is (tabblad 'OBS / afstand')." }
         $scene = Get-ObsScene
-        $idH = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $hit }).sceneItemId
-        $idB = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $ban }).sceneItemId
-        # eerst de nieuwe aan, dan de oude uit: zo is er nooit een leeg gat
-        if ($which -eq 'hit') {
-            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idH; sceneItemEnabled = $true })
-            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idB; sceneItemEnabled = $false })
-        } else {
-            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idB; sceneItemEnabled = $true })
-            [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $idH; sceneItemEnabled = $false })
+        $ids = @{}
+        $ids['hit'] = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $hit }).sceneItemId
+        $ids['banner'] = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $ban }).sceneItemId
+        if ($brk) {
+            try { $ids['break'] = [int](Obs-Request 'GetSceneItemId' @{ sceneName = $scene; sourceName = $brk }).sceneItemId }
+            catch { if ($which -eq 'break') { throw "De break-overlay '$brk' staat niet in de scene '$scene'." } }
         }
+        # eerst de nieuwe aan, dan de andere uit: zo is er nooit een leeg gat
+        [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $ids[$which]; sceneItemEnabled = $true })
+        foreach ($k in @($ids.Keys)) { if ($k -ne $which) { [void](Obs-Request 'SetSceneItemEnabled' @{ sceneName = $scene; sceneItemId = $ids[$k]; sceneItemEnabled = $false }) } }
         $script:ObsShown = $which
-        $lblObsState.Text = 'Verbonden met OBS (scene: ' + $scene + ').  Nu in beeld: ' + $(if ($which -eq 'hit') { 'HIT COUNTER' } else { 'BANNER' })
+        $nm = @{ hit = 'HIT COUNTER'; banner = 'BANNER'; break = 'BREAK-OVERLAY' }[$which]
+        $lblObsState.Text = 'Verbonden met OBS (scene: ' + $scene + ').  Nu in beeld: ' + $nm
         $lblObsState.ForeColor = $ThGreenText
-        $btnObsHit.BackColor = if ($which -eq 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { $ThDark }
-        $btnObsBan.BackColor = if ($which -ne 'hit') { [System.Drawing.Color]::FromArgb(232, 190, 92) } else { $ThDark }
+        $gold = [System.Drawing.Color]::FromArgb(232, 190, 92)
+        $btnObsHit.BackColor = if ($which -eq 'hit') { $gold } else { $ThDark }
+        $btnObsBan.BackColor = if ($which -eq 'banner') { $gold } else { $ThDark }
+        $btnObsBreak.BackColor = if ($which -eq 'break') { $gold } else { $ThDark }
         return $true
     } catch {
         $lblObsState.Text = 'Wisselen mislukt: ' + $_.Exception.Message
@@ -2416,11 +2420,12 @@ function Load-ObsSources {
     try {
         $scene = Get-ObsScene
         $items = @((Obs-Request 'GetSceneItemList' @{ sceneName = $scene }).sceneItems | ForEach-Object { [string]$_.sourceName })
-        foreach ($c in @($cmbObsHit, $cmbObsBan)) {
+        foreach ($c in @($cmbObsHit, $cmbObsBan, $cmbObsBreak)) {
             $keep = $c.Text; $c.Items.Clear(); foreach ($n in $items) { [void]$c.Items.Add($n) }; $c.Text = $keep
         }
         if (-not $cmbObsHit.Text) { $g = $items | Where-Object { $_ -match '(?i)hit' } | Select-Object -First 1; if ($g) { $cmbObsHit.Text = $g } }
         if (-not $cmbObsBan.Text) { $g = $items | Where-Object { $_ -match '(?i)banner|reclame' } | Select-Object -First 1; if ($g) { $cmbObsBan.Text = $g } }
+        if (-not $cmbObsBreak.Text) { $g = $items | Where-Object { $_ -match '(?i)break|overlay' } | Select-Object -First 1; if ($g) { $cmbObsBreak.Text = $g } }
         $lblObsState.Text = "Verbonden met OBS (scene: $scene). $($items.Count) bronnen gevonden."
         $lblObsState.ForeColor = $ThGreenText
     } catch {
@@ -2438,26 +2443,29 @@ function New-L($t, $x, $y) { $l = New-Object System.Windows.Forms.Label; $l.Text
 $lblObsState = New-Object System.Windows.Forms.Label; $lblObsState.Location = New-Object System.Drawing.Point(12, 10); $lblObsState.Size = New-Object System.Drawing.Size(840, 22)
 $lblObsState.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold); $lblObsState.Text = 'Nog niet verbonden met OBS.'; $lblObsState.ForeColor = $ThDim
 
-$btnObsHit = New-Object System.Windows.Forms.Button; $btnObsHit.Text = 'TOON HIT COUNTER'; $btnObsHit.Location = New-Object System.Drawing.Point(12, 40); $btnObsHit.Size = New-Object System.Drawing.Size(260, 64)
+$btnObsHit = New-Object System.Windows.Forms.Button; $btnObsHit.Text = 'TOON HIT COUNTER'; $btnObsHit.Location = New-Object System.Drawing.Point(12, 40); $btnObsHit.Size = New-Object System.Drawing.Size(270, 64)
 $btnObsHit.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
-$btnObsBan = New-Object System.Windows.Forms.Button; $btnObsBan.Text = 'TOON BANNER'; $btnObsBan.Location = New-Object System.Drawing.Point(282, 40); $btnObsBan.Size = New-Object System.Drawing.Size(260, 64)
+$btnObsBan = New-Object System.Windows.Forms.Button; $btnObsBan.Text = 'TOON BANNER'; $btnObsBan.Location = New-Object System.Drawing.Point(292, 40); $btnObsBan.Size = New-Object System.Drawing.Size(270, 64)
 $btnObsBan.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+$btnObsBreak = New-Object System.Windows.Forms.Button; $btnObsBreak.Text = 'TOON BREAK-OVERLAY'; $btnObsBreak.Location = New-Object System.Drawing.Point(572, 40); $btnObsBreak.Size = New-Object System.Drawing.Size(280, 64)
+$btnObsBreak.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
 
-$grpObs = New-Object System.Windows.Forms.GroupBox; $grpObs.Text = 'Instellingen (eenmalig)'; $grpObs.Location = New-Object System.Drawing.Point(12, 118); $grpObs.Size = New-Object System.Drawing.Size(840, 130)
+$grpObs = New-Object System.Windows.Forms.GroupBox; $grpObs.Text = 'Instellingen (eenmalig)'; $grpObs.Location = New-Object System.Drawing.Point(12, 118); $grpObs.Size = New-Object System.Drawing.Size(840, 164)
 $cmbObsHit = New-Object System.Windows.Forms.ComboBox; $cmbObsHit.Location = New-Object System.Drawing.Point(150, 24); $cmbObsHit.Size = New-Object System.Drawing.Size(230, 26); $cmbObsHit.Text = [string]$script:Config.ObsHitSource
 $cmbObsBan = New-Object System.Windows.Forms.ComboBox; $cmbObsBan.Location = New-Object System.Drawing.Point(150, 58); $cmbObsBan.Size = New-Object System.Drawing.Size(230, 26); $cmbObsBan.Text = [string]$script:Config.ObsBanSource
-$btnObsLoad = New-Object System.Windows.Forms.Button; $btnObsLoad.Text = 'Verbinden + bronnen ophalen'; $btnObsLoad.Location = New-Object System.Drawing.Point(150, 92); $btnObsLoad.Size = New-Object System.Drawing.Size(230, 28)
+$btnObsLoad = New-Object System.Windows.Forms.Button; $btnObsLoad.Text = 'Verbinden + bronnen ophalen'; $btnObsLoad.Location = New-Object System.Drawing.Point(150, 126); $btnObsLoad.Size = New-Object System.Drawing.Size(230, 28)
+$cmbObsBreak = New-Object System.Windows.Forms.ComboBox; $cmbObsBreak.Location = New-Object System.Drawing.Point(150, 92); $cmbObsBreak.Size = New-Object System.Drawing.Size(230, 26); $cmbObsBreak.Text = [string]$script:Config.ObsBreakSource
 $txtObsPort = New-Object System.Windows.Forms.TextBox; $txtObsPort.Location = New-Object System.Drawing.Point(560, 24); $txtObsPort.Size = New-Object System.Drawing.Size(80, 26); $txtObsPort.Text = [string]$script:Config.ObsPort
 $txtObsPw = New-Object System.Windows.Forms.TextBox; $txtObsPw.Location = New-Object System.Drawing.Point(560, 58); $txtObsPw.Size = New-Object System.Drawing.Size(230, 26); $txtObsPw.UseSystemPasswordChar = $true
 if ($script:Config.ObsPassEnc) { $txtObsPw.Text = '********' }
-$grpObs.Controls.AddRange(@((New-L 'Bron hit counter:' 12 27), $cmbObsHit, (New-L 'Bron banner:' 12 61), $cmbObsBan, $btnObsLoad, (New-L 'OBS-poort:' 420 27), $txtObsPort, (New-L 'OBS-wachtwoord:' 420 61), $txtObsPw))
+$grpObs.Controls.AddRange(@((New-L 'Bron hit counter:' 12 27), $cmbObsHit, (New-L 'Bron banner:' 12 61), $cmbObsBan, (New-L 'Bron break-overlay:' 12 95), $cmbObsBreak, $btnObsLoad, (New-L 'OBS-poort:' 420 27), $txtObsPort, (New-L 'OBS-wachtwoord:' 420 61), $txtObsPw))
 
-$lblObsHelp = New-Object System.Windows.Forms.Label; $lblObsHelp.Location = New-Object System.Drawing.Point(12, 346); $lblObsHelp.Size = New-Object System.Drawing.Size(840, 80); $lblObsHelp.ForeColor = $ThDim
-$lblObsHelp.Text = "Eenmalig in OBS: Extra > WebSocket-serverinstellingen > 'WebSocket-server inschakelen' aanvinken. Klik op 'Toon verbindingsgegevens' en neem poort en wachtwoord hier over.`r`nZet de hit counter en de banner als twee bronnen in dezelfde scene, op de plek waar ze moeten komen (niet in een groep). Tip: rechtsklik op een bron > Weergaveovergang > Vervagen, dan wisselen ze met een mooie fade."
+$lblObsHelp = New-Object System.Windows.Forms.Label; $lblObsHelp.Location = New-Object System.Drawing.Point(12, 380); $lblObsHelp.Size = New-Object System.Drawing.Size(840, 96); $lblObsHelp.ForeColor = $ThDim
+$lblObsHelp.Text = "Eenmalig in OBS: Extra > WebSocket-serverinstellingen > 'WebSocket-server inschakelen' aanvinken. Klik op 'Toon verbindingsgegevens' en neem poort en wachtwoord hier over.`r`nZet de hit counter, de banner en de break-overlay (Browser-bron, 1080 x 1920) als bronnen in dezelfde scene, op de plek waar ze moeten komen (niet in een groep). Tip: rechtsklik op een bron > Weergaveovergang > Vervagen, dan wisselen ze met een mooie fade."
 
-$tabObs.Controls.AddRange(@($lblObsState, $btnObsHit, $btnObsBan, $grpObs, $lblObsHelp))
+$tabObs.Controls.AddRange(@($lblObsState, $btnObsHit, $btnObsBan, $btnObsBreak, $grpObs, $lblObsHelp))
 function Save-ObsSettings {
-    $script:Config.ObsHitSource = $cmbObsHit.Text; $script:Config.ObsBanSource = $cmbObsBan.Text
+    $script:Config.ObsHitSource = $cmbObsHit.Text; $script:Config.ObsBanSource = $cmbObsBan.Text; $script:Config.ObsBreakSource = $cmbObsBreak.Text
     $p = 0; [void][int]::TryParse($txtObsPort.Text, [ref]$p); if ($p -le 0) { $p = 4455 }; $script:Config.ObsPort = $p
     if ($txtObsPw.Text -ne '********') { Set-ObsPassword $txtObsPw.Text; if ($txtObsPw.Text) { $txtObsPw.Text = '********' } }
     Save-Config
@@ -2566,6 +2574,7 @@ $tabObs.Controls.Add($btnBanPrev)
 
 $btnObsHit.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'hit'); Send-RemoteStatus })
 $btnObsBan.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'banner'); Send-RemoteStatus })
+$btnObsBreak.add_Click({ Save-ObsSettings; [void](Set-OverlayShown 'break'); Send-RemoteStatus })
 $form.add_FormClosing({ Obs-Close })
 
 
@@ -2617,6 +2626,7 @@ function Invoke-RemoteCommand([string]$cmd) {
     switch ($cmd) {
         'hit'    { if (Set-OverlayShown 'hit' $true) { Send-RemoteStatus 'Hit counter staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
         'banner' { if (Set-OverlayShown 'banner' $true) { Send-RemoteStatus 'Banner staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
+        'break'  { if (Set-OverlayShown 'break' $true) { Send-RemoteStatus 'Break-overlay staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
         'ping'   { Send-RemoteStatus 'Online' }
         'bannerupdate' { $m = Update-BannerFromGitHub $true; Send-RemoteStatus $m }
         'bannerprev'   { $m = Restore-PreviousBanner; Send-RemoteStatus $m }
@@ -2640,7 +2650,7 @@ function Process-RemoteLines([string]$text) {
         $parts = ([string]$ev.message).Split('|')
         if ($parts.Count -ne 3) { continue }
         $cmd = $parts[0]; $ts = $parts[1]; $sig = $parts[2]
-        if (@('hit', 'banner', 'update', 'ping', 'bannerupdate', 'bannerprev') -notcontains $cmd) { continue }
+        if (@('hit', 'banner', 'break', 'update', 'ping', 'bannerupdate', 'bannerprev') -notcontains $cmd) { continue }
         $tsn = [int64]0; if (-not [int64]::TryParse($ts, [ref]$tsn)) { continue }
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         if ([Math]::Abs($now - $tsn) -gt 180) { Write-Log 'Afstandsbediening: verlopen opdracht genegeerd'; continue }
