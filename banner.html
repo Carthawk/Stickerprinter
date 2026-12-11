@@ -108,6 +108,11 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .snowbank svg { position:absolute; left:0; width:100%; }
 .snowbank .top { top:0; height:26%; } .snowbank .bot { bottom:0; height:22%; }
 .banner.wintermode .glowwin { opacity:1; }
+.vbar { position:relative; width:78%; height:1.9em; margin-top:.35em; border-radius:1em; background:rgba(255,255,255,.08); border:.13em solid rgba(232,190,92,.7); overflow:hidden; box-shadow:inset 0 .15em .4em rgba(0,0,0,.6); }
+.vfill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:1em; background:linear-gradient(90deg,#c4922f,#e8be5c 60%,#fff1b8); box-shadow:0 0 1em rgba(255,215,120,.7); transition:width 1.6s cubic-bezier(.2,.8,.3,1); }
+.vshine { position:absolute; inset:0; background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,.45) 48%, transparent 60%); background-size:260% 100%; animation:gcshine 2.2s linear infinite; }
+.vtxt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'Segoe UI', Arial, sans-serif; font-weight:900; font-size:1.15em; letter-spacing:.08em; color:#fff; text-shadow:0 .08em .2em #000, 0 0 .4em rgba(0,0,0,.8); }
+.xmasrim { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; border-radius:1.6em; }
 .snowfx { position:absolute; inset:0; width:100%; height:100%; z-index:6; pointer-events:none; border-radius:1.6em; }
 .runner.r-slee { bottom:16%; height:64%; }
 .runner.go.r-slee { animation:runR var(--rdur) linear forwards; }
@@ -474,11 +479,12 @@ const SLIDES = [
   { uit: true, kicker: 'WIN EEN TOPVAULT BINDER', head: 'DOE NU EEN AANKOOP!', sub: 'EN JOIN DE BUYERS GIVEAWAY OM 00:15', product: 'topvault', seconden: 15, icoon: 'cadeau', kleur: '#e8be5c' },
   { uit: true, kicker: 'VANAVOND \u2022 VANAF 17:00', head: 'PACKJESAVOND!', sint: true, sub: 'WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', icoon: 'cadeau', kleur: '#ff6b5a' },
   { kicker: '30TH CELEBRATION', head: 'RGB CHASE #5', sub: 'WIE PAKT DE VOLGENDE!', kaarten: ['rood', 'groen', 'blauw'], rgb: true, kleur: '#e8be5c' },
-  { kicker: 'AANSTAANDE ZATERDAG', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'agenda', kleur: '#8fd3ff' },
-  { kicker: 'AANSTAANDE ZATERDAG', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'cadeau', kleur: '#8fd3ff' },
+  { kicker: 'MORGEN \u2022 ZATERDAG 12/12', head: '\u20AC30.000 SINGLE SHOW!',   sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'agenda', kleur: '#8fd3ff' },
+  { kicker: 'MORGEN \u2022 ZATERDAG 12/12', head: '\u20AC1000 AAN GIVEAWAYS', rood: true, sub: 'BOOKMARK DE SHOW!', winter: true, icoon: 'cadeau', kleur: '#8fd3ff' },
   { kicker: 'ONZE SHOP',    head: 'NEEM EEN KIJKJE IN DE SHOP', sub: 'DE SCHERPSTE PRIJZEN!', slee: true, kaarten: ['p30', 'pah', 'ppe'], icoon: 'shop', kleur: '#b48cff' },
   { kicker: 'TEVREDEN MET JE BESTELLING?', head: 'LAAT EEN REVIEW ACHTER!', sub: 'DAT HELPT ONS ENORM \u2022 BEDANKT!', sterren: true, icoon: 'ster', kleur: '#e8be5c' },
   { kicker: 'SOCIAL MEDIA', head: 'VERGEET NIET TE VOLGEN!', sub: 'INSTAGRAM: @THETCGPLUGNL',   kerst: true, icoon: 'instagram', kleur: '#5fc8ff' },
+  { kicker: 'HELP ONS NAAR HET VOLGDOEL!', head: 'VOLG ONS OP WHATNOT!', volgdoel: true, seconden: 8, icoon: 'ster', kleur: '#e8be5c' },
 ].filter(s => !s.uit);   /* uit: true = slide staat tijdelijk uit */
 /* ================================================== */
 /* kaarten voor slides met 'kaarten' (afbeeldingen zitten in dit bestand) */
@@ -510,6 +516,7 @@ const slideEls = SLIDES.map(s => {
   d.innerHTML = `<div class="kicker">${esc(s.kicker || '')}</div>` +
     (s.rood ? `<div class="pill"><div class="head">${esc(s.head)}</div></div>` : `<div class="head">${esc(s.head)}</div>`) +
     (s.subs ? `<div class="sub msub">${s.subs.map((t, i) => `<span class="${i ? '' : 'on'}">${esc(t)}</span>`).join('')}</div>`
+            : s.volgdoel ? `<div class="vbar"><div class="vfill"></div><div class="vshine"></div><div class="vtxt"></div></div>`
             : s.sub ? `<div class="sub">${esc(s.sub)}</div>` : '');
   d.style.setProperty('--acc', s.kleur || '#e8be5c'); d.style.setProperty('--acclight', lighten(s.kleur || '#e8be5c', .45)); stage.appendChild(d); return d;
 });
@@ -571,10 +578,35 @@ function show(k, acc) {
   iconbox.style.setProperty('--acc', acc);
   glow.style.background = `radial-gradient(ellipse 55% 140% at 62% 50%, ${hexA(acc, .16)}, transparent 70%), linear-gradient(90deg, transparent 60%, ${hexA(acc, .12)})`;
 }
+// ---------- volgdoel (aantal volgers komt uit de tool) ----------
+let volgData = null;
+function volgOk() { return volgData && volgData.doel > 0; }
+function nf(n) { return Math.round(n).toLocaleString('nl-NL'); }
+function setVolg(v) {
+  if (!v || !(+v.doel > 0)) { volgData = null; return; }
+  const changed = !volgData || volgData.aantal !== +v.aantal || volgData.doel !== +v.doel;
+  volgData = { aantal: +v.aantal || 0, doel: +v.doel, platform: v.platform || 'WHATNOT' };
+  if (changed && cur >= 0 && cur < SLIDES.length && SLIDES[cur].volgdoel) volgAnim(cur);
+}
+function volgAnim(k) {
+  const el = slideEls[k], fill = el.querySelector('.vfill'), txt = el.querySelector('.vtxt');
+  if (!fill || !volgOk()) return;
+  el.querySelector('.head').textContent = 'VOLG ONS OP ' + volgData.platform.toUpperCase() + '!';
+  const pct = Math.min(100, volgData.aantal / volgData.doel * 100);
+  fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth;
+  fill.style.transition = ''; setTimeout(() => { fill.style.width = Math.max(4, pct) + '%'; }, 80);
+  const t0 = performance.now(), D = 1600, A = volgData.aantal, G = volgData.doel;
+  (function tick(t) { const f = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - f, 3);
+    txt.textContent = nf(A * e) + ' / ' + nf(G) + ' VOLGERS';
+    if (f < 1) requestAnimationFrame(tick);
+    else if (A >= G) { txt.textContent = 'DOEL GEHAALD! ' + nf(A) + ' VOLGERS'; const [W, H, U] = fxSize(); burstAt(W / 2, H * .75, 140, GOLD, 9, U, true); fxStart(); }
+  })(t0);
+}
 function next() {
   clearTimeout(timer);
   if (qActive && cur !== QI && (WACHTRIJ_TUSSENDOOR || promo === SLIDES.length - 1 || cur === -1)) { show(QI, Q.kleur); }
-  else { promo = (promo + 1) % SLIDES.length; show(promo, SLIDES[promo].kleur || '#e8be5c'); }
+  else { let tries = 0; do { promo = (promo + 1) % SLIDES.length; } while (SLIDES[promo].volgdoel && !volgOk() && ++tries < SLIDES.length);
+    show(promo, SLIDES[promo].kleur || '#e8be5c'); if (SLIDES[promo].volgdoel) volgAnim(promo); }
   timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : (SLIDES[cur].seconden || SECONDEN_PER_SLIDE)) * 1000);
   msubStart();
 }
@@ -942,7 +974,7 @@ function poll() {
   const old = document.getElementById('qdata'); if (old) old.remove();
   const sc = document.createElement('script'); sc.id = 'qdata';
   sc.src = 'wachtrij_data.js' + (qQuery ? '?t=' + Date.now() : '');
-  sc.onload = () => { let w = false; try { w = detectWinner(window.WACHTRIJ); } catch (e) {} try { if (w || Date.now() < winEnd) { detectPurchase(window.WACHTRIJ, true); } else detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  sc.onload = () => { try { setVolg(window.WACHTRIJ && window.WACHTRIJ.volgers); } catch (e) {} let w = false; try { w = detectWinner(window.WACHTRIJ); } catch (e) {} try { if (w || Date.now() < winEnd) { detectPurchase(window.WACHTRIJ, true); } else detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
   sc.onerror = () => { if (!window.WACHTRIJ) qQuery = !qQuery; };
   document.body.appendChild(sc);
 }
@@ -951,6 +983,57 @@ if (WACHTRIJ_TONEN && !/github\.io$/i.test(location.hostname)) { poll(); setInte
 const cv = document.getElementById('stars'), cx = cv.getContext('2d'); let stars = [];
 function size() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; stars = Array.from({ length: Math.round(cv.width / 9) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.3 + .3, p: Math.random() * 6.3, s: .4 + Math.random() * 1.2 })); fit(); }
 function draw(t) { cx.clearRect(0, 0, cv.width, cv.height); for (const s of stars) { const a = .25 + .55 * (Math.sin(t / 1000 * s.s + s.p) + 1) / 2; cx.fillStyle = `rgba(255,232,180,${a})`; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); } requestAnimationFrame(draw); }
+// ---------- kerstrand: dennentak met lampjes, sneeuw op de rand, kerstballen ----------
+const KERSTRAND = true;
+if (KERSTRAND) {
+  const rc = document.createElement('canvas'); rc.className = 'xmasrim'; banner.appendChild(rc);
+  const rx = rc.getContext('2d'); let still = null, lights = [], RW = 0, RH = 0;
+  const build = () => {
+    const dpr = window.devicePixelRatio || 1; RW = rc.width = Math.round(rc.clientWidth * dpr); RH = rc.height = Math.round(rc.clientHeight * dpr);
+    const U = RW / 1080; still = document.createElement('canvas'); still.width = RW; still.height = RH; const g = still.getContext('2d');
+    let seed = 7; const R = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    // sneeuw op de bovenrand
+    g.fillStyle = '#f6fbff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(RW, 0); g.lineTo(RW, 5 * U);
+    for (let x = RW; x >= 0; x -= 14 * U) g.quadraticCurveTo(x - 7 * U, (6 + R() * 5) * U, x - 14 * U, (3.5 + R() * 2.5) * U);
+    g.closePath(); g.globalAlpha = .92; g.fill(); g.globalAlpha = 1;
+    // dennentak langs de onderrand en een stukje langs de zijkanten
+    const path = []; const yb = RH - 7 * U;
+    for (let y = 2 * U; y < yb; y += 3 * U) path.push([8 * U, y]);
+    for (let x = 8 * U; x < RW - 8 * U; x += 3 * U) path.push([x, yb + Math.sin(x / (60 * U)) * 1.5 * U]);
+    for (let y = yb; y > 2 * U; y -= 3 * U) path.push([RW - 8 * U, y]);
+    const greens = ['#123d1f', '#1b5a2c', '#26733a', '#2f8a47', '#3c9e55'];
+    for (let pass = 0; pass < 2; pass++) for (const [x, y] of path) for (let k = 0; k < 3; k++) {
+      const a = R() * Math.PI * 2, L = (4 + R() * 6) * U; g.strokeStyle = greens[Math.floor(R() * (pass ? 5 : 3)) + (pass ? 0 : 0)];
+      g.lineWidth = (pass ? 1.1 : 1.6) * U; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke();
+    }
+    // sneeuwvlokjes op de tak
+    g.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < path.length; i += 6) { const [x, y] = path[i]; g.beginPath(); g.arc(x + (R() - .5) * 6 * U, y - (1 + R() * 3) * U, (0.8 + R() * 1.2) * U, 0, 7); g.fill(); }
+    // sneeuw nog eens over de bovenkant van de takken
+    g.fillStyle = '#f6fbff'; g.globalAlpha = .92; g.beginPath(); g.moveTo(0, 0); g.lineTo(RW, 0); g.lineTo(RW, 5 * U);
+    for (let x = RW; x >= 0; x -= 14 * U) g.quadraticCurveTo(x - 7 * U, (6 + R() * 5) * U, x - 14 * U, (3.5 + R() * 2.5) * U);
+    g.closePath(); g.fill(); g.globalAlpha = 1;
+    // kerstballen in de onderhoeken
+    const ball = (x, y, c1, c2) => { g.strokeStyle = '#c4922f'; g.lineWidth = 1.2 * U; g.beginPath(); g.moveTo(x, y - 14 * U); g.lineTo(x, y - 9 * U); g.stroke();
+      g.fillStyle = '#e8be5c'; g.fillRect(x - 3 * U, y - 11 * U, 6 * U, 4 * U);
+      const gr = g.createRadialGradient(x - 3 * U, y - 3 * U, 1 * U, x, y, 9 * U); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, 8.5 * U, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,230,160,.7)'; g.lineWidth = 1 * U; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(x - 3 * U, y - 3.5 * U, 2.2 * U, 1.4 * U, -.6, 0, 7); g.fill(); };
+    ball(26 * U, RH - 14 * U, '#ff6b6b', '#8a1018'); ball(46 * U, RH - 11 * U, '#ffe9a6', '#a8761c');
+    ball(RW - 26 * U, RH - 14 * U, '#ff6b6b', '#8a1018'); ball(RW - 46 * U, RH - 11 * U, '#ffe9a6', '#a8761c');
+    // lampjes
+    lights = []; const cols = ['#fff3c4', '#ffd77a', '#fff3c4', '#ff6b5a', '#ffd77a', '#7fd68f', '#fff3c4', '#8fc8ff'];
+    for (let i = 0; i < path.length; i += 13) { const [x, y] = path[i]; lights.push({ x, y: y - 1 * U, c: cols[lights.length % cols.length], p: R() * 6, s: .8 + R() * 1.6 }); }
+  };
+  build(); window.addEventListener('resize', build);
+  (function rim(t) {
+    rx.clearRect(0, 0, RW, RH); if (still) rx.drawImage(still, 0, 0);
+    const U = RW / 1080;
+    for (const L of lights) { const a = .35 + .65 * (Math.sin(t / 1000 * L.s * 2 + L.p) + 1) / 2;
+      rx.globalAlpha = a * .45; rx.fillStyle = L.c; rx.beginPath(); rx.arc(L.x, L.y, 5 * U, 0, 7); rx.fill();
+      rx.globalAlpha = a; rx.beginPath(); rx.arc(L.x, L.y, 2 * U, 0, 7); rx.fill(); }
+    rx.globalAlpha = 1; requestAnimationFrame(rim);
+  })(0);
+}
 window.addEventListener('resize', size);
 document.fonts && document.fonts.ready.then(fit);
 size(); next(); requestAnimationFrame(draw);
