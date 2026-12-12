@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.22'
+$AppVersion = '3.24'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -849,6 +849,11 @@ function Poll {
             if ($script:Config.SingleMode) {
                 $sk = $null
                 if ($o.buyer -and $o.buyer.username) { $sk = ("S|{0}|{1}" -f $(if ($o.show_id) { $o.show_id } else { (Get-Date).ToString('yyyyMMdd') }), $o.buyer.username).ToLower() }
+                # Ook als de koper eerder in deze show al een label kreeg (voordat de modus aanging)
+                if ($sk -and -not $script:Seen.Contains($sk) -and $o.show_id) {
+                    $bk = ("B|{0}|{1}" -f $o.show_id, $o.buyer.username).ToLower()
+                    if ($script:Buyers.ContainsKey($bk) -and [int]$script:Buyers[$bk].Stickers -gt 0) { [void]$script:Seen.Add($sk) }
+                }
                 if ($sk -and $script:Seen.Contains($sk)) {
                     Add-Row $data 'Zelfde koper (single show)'
                     Update-BuyerOnly $o $data $false
@@ -1880,9 +1885,9 @@ function Set-SingleMode([bool]$on) {
     Write-Log ("Single show-modus: " + $(if ($on) { 'AAN' } else { 'UIT' }))
 }
 $chkSingle.add_CheckedChanged({ if ([bool]$script:Config.SingleMode -ne $chkSingle.Checked) { Set-SingleMode $chkSingle.Checked; Set-Status $(if ($chkSingle.Checked) { 'Single show-modus AAN: 1 label per koper, geen wachtrij of effecten.' } else { 'Single show-modus UIT: alles weer zoals normaal.' }) 'ok' } })
-$tipQ.SetToolTip($chkSingle, 'Aan: bij de eerste aankoop van een koper in deze show komt meteen een label; volgende aankopen van die koper niet. Niets in de wachtrij en geen aankoop-effecten in de banner. Uit: alles weer zoals normaal.')
 $flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys, $chkSingle))
 $tipQ = New-Object System.Windows.Forms.ToolTip
+$tipQ.SetToolTip($chkSingle, 'Aan: bij de eerste aankoop van een koper in deze show komt meteen een label; volgende aankopen van die koper niet. Niets in de wachtrij en geen aankoop-effecten in de banner. Uit: alles weer zoals normaal.')
 $tipQ.SetToolTip($chkQPrint, 'Aan: de sticker komt pas uit de printer als die koper aan de beurt is (Volgende of clicker). Uit: meteen bij elke verkoop.')
 $chkQPrint.add_CheckedChanged({
     $script:Config.PrintMode = $(if ($chkQPrint.Checked) { 'queue' } else { 'sale' }); Save-Config
