@@ -64,6 +64,25 @@
     <button class="big" id="bBrk" style="width:100%">BREAK-OVERLAY</button>
     <div style="height:14px"></div>
     <div class="card">
+      <div style="font-weight:800;margin-bottom:8px">Single show-modus <span id="sgState" style="color:#8fd3ff"></span></div>
+      <div class="row">
+        <button class="big" id="bSgOn" style="padding:16px 8px;font-size:15px">AAN<br><span style="font-size:11px;font-weight:600">1 label per koper</span></button>
+        <button class="big" id="bSgOff" style="padding:16px 8px;font-size:15px">UIT<br><span style="font-size:11px;font-weight:600">weer normaal</span></button>
+      </div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:8px">Volgdoel in de banner</div>
+      <div class="row">
+        <label style="font-size:13px">Volgers nu<input id="vNu" type="number" inputmode="numeric" min="0" style="width:100%;margin-top:4px;padding:10px;font-size:18px;border-radius:10px;border:2px solid #4a3820;background:#140f0b;color:#f3ece0"></label>
+        <label style="font-size:13px">Doel<input id="vDoel" type="number" inputmode="numeric" min="0" style="width:100%;margin-top:4px;padding:10px;font-size:18px;border-radius:10px;border:2px solid #4a3820;background:#140f0b;color:#f3ece0"></label>
+      </div>
+      <div style="height:10px"></div>
+      <button class="upd ready" id="bVolg">Volgdoel bijwerken</button>
+      <div class="meta">Doel 0 = de volg-slide staat uit.</div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="card">
       <div class="label">Banner</div>
       <button class="upd ready" id="bBanUpd">Nieuwe banner ophalen</button>
       <div style="height:10px"></div>
@@ -110,6 +129,11 @@ async function send(cmd, label) {
 $('bHit').onclick = () => send('hit', 'Hit counter wordt getoond...');
 $('bBan').onclick = () => send('banner', 'Banner wordt getoond...');
 $('bBrk').onclick = () => send('break', 'Break-overlay wordt getoond...');
+$('bSgOn').onclick = () => send('singleon', 'Single show-modus wordt aangezet...');
+$('bSgOff').onclick = () => send('singleoff', 'Single show-modus wordt uitgezet...');
+$('bVolg').onclick = () => { const n = parseInt($('vNu').value || '0', 10), d = parseInt($('vDoel').value || '0', 10);
+  if (isNaN(n) || isNaN(d) || n < 0 || d < 0) { $('msg').textContent = 'Vul geldige getallen in.'; return; }
+  send('volg:' + n + ':' + d, 'Volgdoel wordt bijgewerkt...'); };
 $('bBanUpd').onclick = () => send('bannerupdate', 'Nieuwe banner wordt opgehaald...');
 $('bBanPrev').onclick = () => { if (confirm('De vorige banner terugzetten?')) send('bannerprev', 'Vorige banner wordt teruggezet...'); };
 $('bPing').onclick = () => send('ping', 'Status opvragen...');
@@ -132,6 +156,8 @@ function render(st, when) {
   const ageMin = (Date.now() / 1000 - when) / 60;
   const shown = st.shown === 'hit' ? 'Hit counter' : st.shown === 'banner' ? 'Banner' : st.shown === 'break' ? 'Break-overlay' : 'Onbekend';
   $('now').textContent = shown;
+  if (st.doel !== undefined && document.activeElement !== $('vNu') && document.activeElement !== $('vDoel')) { if (!$('vNu').value) $('vNu').value = st.volg; if (!$('vDoel').value) $('vDoel').value = st.doel; }
+  if (st.single !== undefined) { $('sgState').textContent = st.single ? '(staat AAN)' : '(staat uit)'; $('bSgOn').classList.toggle('on', !!st.single); $('bSgOff').classList.toggle('on', !st.single); }
   $('bHit').classList.toggle('on', st.shown === 'hit'); $('bBan').classList.toggle('on', st.shown === 'banner'); $('bBrk').classList.toggle('on', st.shown === 'break');
   const dot = ageMin < 12 ? 'ok' : 'old';
   const t = new Date(when * 1000).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });

@@ -257,3 +257,19 @@ BREAK-OVERLAY (vanaf versie 3.20)
   komen gewoon uit de printer.
 - Liever met OBS-scenes? Maak een scene "Break" met de overlay en zonder banner
   en klik in OBS op die scene. Kan allebei.
+
+VOLGDOEL IN DE BANNER (vanaf versie 3.21)
+- Slide "VOLG ONS OP WHATNOT!" met een gouden balk: bijv. 1.234 / 1.500 VOLGERS.
+- Invullen: telefoon > 'Volgdoel bijwerken', of in de tool: tabblad
+  'OBS / afstand' > 'Volgdoel in de banner'. Het aantal volgers vul je zelf in
+  (Whatnot geeft dat niet door via de koppeling).
+- Doel 0 = de slide staat uit. Doel gehaald = 'DOEL GEHAALD!' met confetti.
+
+SINGLE SHOW-MODUS (vanaf versie 3.22)
+- Aanzetten: telefoon > Single show-modus AAN, of in de tool: tabblad Wachtrij >
+  vinkje 'SINGLE SHOW'. Bovenin de tool staat dan 'SINGLE SHOW-MODUS'.
+- Dan: bij de EERSTE aankoop van een koper in de show komt meteen 1 label.
+  Volgende aankopen van dezelfde koper: geen label ('Zelfde koper' in de lijst).
+  Geen wachtrij en geen aankoop-effecten in de banner.
+- Na de show: UIT zetten. Alles staat dan weer zoals het was (wachtrij, label
+  bij Volgende, effecten).
