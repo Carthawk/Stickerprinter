@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.24'
+$AppVersion = '3.25'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -1797,7 +1797,7 @@ $pnlQCard.add_Paint({ param($s, $e)
     $br = New-Object System.Drawing.SolidBrush($ThGold); $e.Graphics.FillRectangle($br, 1, 1, 6, $s.Height - 3); $br.Dispose()
 })
 $pnlQCard.add_Resize({ $this.Invalidate() })
-$flQBtns = New-Object System.Windows.Forms.FlowLayoutPanel; $flQBtns.Dock = 'Right'; $flQBtns.AutoSize = $true; $flQBtns.WrapContents = $false
+$flQBtns = New-Object System.Windows.Forms.FlowLayoutPanel; $flQBtns.Dock = 'Right'; $flQBtns.AutoSize = $true; $flQBtns.WrapContents = $false; $flQBtns.AutoSizeMode = 'GrowAndShrink'
 $flQBtns.BackColor = [System.Drawing.Color]::FromArgb(30, 23, 16)
 $btnQPrev = New-Object System.Windows.Forms.Button; $btnQPrev.Text = [char]0x25C0 + '  Vorige'; $btnQPrev.AutoSize = $true
 $btnQPrev.Font = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
@@ -1847,7 +1847,7 @@ $listQ.add_Resize({ Fit-QueueColumns })
 $pnlQList.Controls.Add($listQ)
 
 # ---- Onderbalk: opties en extra knoppen ----
-$flQOpt = New-Object System.Windows.Forms.FlowLayoutPanel; $flQOpt.Dock = 'Bottom'; $flQOpt.AutoSize = $true; $flQOpt.WrapContents = $true
+$flQOpt = New-Object System.Windows.Forms.FlowLayoutPanel; $flQOpt.Dock = 'Bottom'; $flQOpt.AutoSize = $true; $flQOpt.WrapContents = $true; $flQOpt.AutoSizeMode = 'GrowAndShrink'
 $flQOpt.Padding = New-Object System.Windows.Forms.Padding(10, 8, 10, 8); $flQOpt.BackColor = $ThPanel
 $flQOpt.add_Paint({ param($s, $e) $pen = New-Object System.Drawing.Pen($ThLine); $e.Graphics.DrawLine($pen, 0, 0, $s.Width, 0); $pen.Dispose() })
 function New-QSmallBtn([string]$t) {
@@ -3086,6 +3086,19 @@ try {
     $btnQNext.FlatAppearance.MouseOverBackColor = [System.Drawing.Color]::FromArgb(246, 210, 125)
     $btnQNext.FlatAppearance.MouseDownBackColor = [System.Drawing.Color]::FromArgb(205, 160, 70)
 } catch { Write-Log "Opmaak afronden mislukt: $_" }
+# Na minimaliseren (-) en terughalen: alles opnieuw indelen, zodat de wachtrij zichtbaar blijft
+$script:LastWinState = $form.WindowState
+$form.add_Resize({
+    try {
+        $st = $form.WindowState
+        if ($st -ne 'Minimized' -and $script:LastWinState -eq 'Minimized') {
+            $tabs.Region = New-Object System.Drawing.Region($tabs.DisplayRectangle)
+            $flQOpt.PerformLayout(); $tabQueue.PerformLayout(); $form.PerformLayout()
+            Fit-QueueColumns; $listQ.Invalidate(); $form.Refresh()
+        }
+        $script:LastWinState = $st
+    } catch {}
+})
 [System.Windows.Forms.Application]::Run($form)
 try { $script:InstanceMutex.ReleaseMutex() } catch {}
 if ($script:RestartAfterClose) {
