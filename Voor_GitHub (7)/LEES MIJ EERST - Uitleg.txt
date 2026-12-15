@@ -1,0 +1,275 @@
+﻿WHATNOT STICKERPRINTER - UITLEG
+================================
+
+WAT DOET HET?
+Tijdens een Whatnot-show print dit programma bij elke verkoop automatisch
+een sticker op de DYMO. Op de sticker staan:
+  - het logo
+  - de Whatnot-naam van de koper (bijv. @pokepiet_nl)
+  - het bestelnummer
+Plak de sticker op het zakje van die koper, dan weet je altijd van wie het is.
+
+
+EENMALIG INSTELLEN (doe je maar 1 keer)
+1. Zorg dat DYMO Connect op de pc staat en de DYMO-printer aan staat.
+2. Pak de zip eerst uit: rechtsklik op de zip > "Alles uitpakken".
+   Open de uitgepakte map en dubbelklik daar op "Start Stickerprinter.bat".
+   (Het zwarte venster sluit vanzelf, daarna opent het programma.)
+   Krijg je een blauw scherm van Windows? Klik op "Meer info" en
+   daarna op "Toch uitvoeren".
+3. Het programma vraagt om een API-sleutel. Die maak je zo aan:
+   - Ga naar whatnot.com/dashboard/developer
+   - Maak een nieuwe sleutel (token) aan
+   - Vink ALLEEN deze twee aan:
+       [x] Bestellingen lezen
+       [x] Klanten lezen
+     (de rest is niet nodig voor de stickers)
+   - Kies bij de geldigheid het liefst "geen vervaldatum"
+   - Kopieer de sleutel en plak hem in het programma
+4. Kies bovenin de DYMO-printer.
+5. Klik "Logo kiezen" en kies het logobestand (TCG_Plug_logo_zwartwit.png).
+6. Klik "Testlabel". Komt er een nette sticker uit? Dan ben je klaar.
+
+
+ELKE STREAM
+1. Dubbelklik op "Start Stickerprinter.bat".
+2. Bovenin staat in GROEN: "Actief - wacht op verkopen". Dan werkt het.
+3. Laat het venster openstaan tijdens de show. Verder hoef je niks te doen.
+4. Klaar met streamen? Sluit het venster gewoon af.
+
+
+DE KNOPPEN
+  Start / Pauze ............ printen aan- of uitzetten
+  Testlabel ................ print een voorbeeldsticker
+  Herprint geselecteerde ... klik eerst op een regel in de lijst, dan
+                             deze knop: die sticker komt nog een keer
+  Instellingen ............. ook: API-sleutel wijzigen, logo kiezen/weghalen, logbestand
+  Logo kiezen / weghalen ... logo op de sticker wel of niet
+  Instellingen ............. labelformaat, uitlijnen en break-woorden
+  Tabblad "Kopers deze show": alle kopers van de huidige show, met de
+                             meeste aankopen bovenaan. Klik een koper aan en
+                             druk "Extra sticker printen" (of dubbelklik)
+                             voor nog een sticker. Vetgedrukt = meer aankopen
+                             dan stickers.
+  Logbestand ............... technische meldingen (voor als iets misgaat)
+  Uitleg ................... opent dit bestand
+
+
+GOED OM TE WETEN
+- Elke bestelling wordt maar 1 keer geprint.
+- Programma per ongeluk afgesloten tijdens de show? Gewoon opnieuw starten.
+  Verkopen die je hebt gemist worden dan alsnog geprint.
+- Bij de allereerste start worden oude bestellingen overgeslagen.
+- Alleen VOLLEDIG BETAALDE bestellingen krijgen een sticker: de order moet
+  betaald zijn en de naam van de koper moet erbij staan (net als in je
+  Whatnot-overzicht). Tot die tijd wacht het programma en print de sticker
+  zodra de order compleet is. Bovenin zie je hoeveel orders op betaling wachten.
+- Geannuleerde bestellingen en mislukte betalingen worden nooit geprint.
+- Orders die wachten staan ORANJE in de lijst, met de reden erbij
+  ("nog niet betaald" of "nog geen naam"). Komt er nooit een sticker?
+  Dan kun je in Instellingen het vinkje "Alleen printen als de order
+  betaald is en de naam erbij staat" uitzetten.
+- "Breaks: 1 sticker per koper per break" (staat standaard aan): bij een
+  break krijgt een koper 1 sticker, ook als hij meerdere spots koopt.
+  Bij elke NIEUWE break krijgt hij weer een sticker.
+  Het programma herkent zelf wanneer een andere break begint. Voor de
+  zekerheid kun je bij het starten van een nieuwe break op de knop
+  "Nieuwe break" klikken.
+  Gewone verkopen (losse kaarten, sealed) krijgen ALTIJD een sticker.
+  Een break wordt herkend aan woorden in de producttitel, standaard
+  "break" en "spot". Aanpassen via Instellingen.
+
+
+WACHTRIJ VOOR DE STREAMERS (tabblad "Wachtrij")
+- Elke betaalde verkoop komt vanzelf op volgorde in de wachtrij, met de
+  koper en wat hij gekocht heeft. Elke aankoop is een eigen beurt, in de
+  volgorde waarin hij binnenkwam.
+- "Volgende" = de volgende koper is aan de beurt. "Vorige" = terug.
+- "Groot scherm openen": een groot zwart-goud venster voor de streamers met
+  wie er NU aan de beurt is, wat hij kocht, en wie er daarna komen.
+  Sleep het naar een tweede scherm en druk F11 voor volledig scherm.
+- Rechts op het grote scherm zit een FLASHSALE-paneel: kies een preset of
+  "Laatste flashsale opnieuw", kies de duur en druk START FLASHSALE. Je ziet
+  daar ook de aftelklok en welke producten er in de flashsale zitten.
+  Prijzen aanpassen of producten aanvinken doe je in het hoofdscherm
+  (knop "Producten kiezen / prijzen aanpassen"). F9 = paneel aan/uit.
+- Bedienen met een presentatie-clicker: die drukt Page Down (volgende) en
+  Page Up (vorige). Werkt als het grote scherm actief is. Vink
+  "Clicker werkt altijd" aan om hem ook te laten werken als je in een ander
+  programma zit (dan doen Page Up/Down op deze pc niets anders meer).
+- Voor OBS: in de map van de stickerprinter staat een map "OBS" met
+  nu_aan_de_beurt.txt, nu_gekocht.txt en hierna.txt. Maak in OBS een
+  Tekstbron, vink "Lezen uit bestand" aan en kies een van die bestanden.
+  Ze worden automatisch bijgewerkt.
+- "Wachtrij leegmaken" begint helemaal opnieuw (bijv. bij een nieuwe stream).
+
+
+HIT COUNTER OF BANNER (tabblad "OBS / afstand")
+- Kies met "TOON HIT COUNTER" of "TOON BANNER" wat er in beeld staat. Dat
+  blijft zo tot iemand het weer verandert (hier of via de afstandsbediening).
+- Eenmalig in OBS: Extra > WebSocket-serverinstellingen > "WebSocket-server
+  inschakelen" aanvinken. Klik "Toon verbindingsgegevens" en neem de poort
+  (meestal 4455) en het wachtwoord over op het tabblad.
+- Zet de hit counter en de banner als twee losse bronnen in dezelfde scene
+  (niet in een groep). Klik "Verbinden + bronnen ophalen" en kies welke bron
+  de hit counter is en welke de banner.
+- Mooier wisselen: rechtsklik op een bron in OBS > Weergaveovergang >
+  Vervagen (doe dit bij allebei).
+
+AFSTANDSBEDIENING (voor Dennis)
+- Vul op het tabblad "OBS / afstand" een geheime afstandscode in (minstens
+  6 tekens) en klik Opslaan. Daarmee kan Dennis vanaf zijn telefoon de hit
+  counter of de banner in beeld zetten en een update laten installeren.
+- Laat de stickerprinter gewoon aan staan; verder hoef je niets te doen.
+- Nieuwe banner: Dennis zet hem op GitHub als banner.html en drukt op de
+  afstandsbediening op "Nieuwe banner ophalen". De tool zet hem dan zelf in
+  OBS (juiste maat, cache ververst). Kan ook hier met "Nieuwe banner ophalen".
+- "Vorige banner terug(zetten)" zet de banner van daarvoor weer in beeld.
+  Nog een keer drukken wisselt weer terug.
+
+WACHTRIJ IN BEELD (OBS) EN LABEL BIJ 'VOLGENDE'
+- De wachtrij staat vanzelf in de horizontale banner (vanaf versie 3.9):
+  "NU AAN DE BEURT @naam" met eronder "DAARNA: ..." (de volgende 3 kopers).
+  Hij wisselt af met de gewone banner-teksten. Bij "Volgende" springt de
+  banner meteen naar de nieuwe koper en licht de naam goud op.
+  Niemand in de wachtrij = alleen de gewone banner-teksten.
+  Bij elke nieuwe aankoop: een effect in de banner met de naam van de koper
+  (5 seconden). Er zijn 10 effecten die om de beurt komen: gouden explosie,
+  vuurwerk, bliksem, confetti, fruitautomaat, kaart-onthulling, pack openen,
+  neon, holo en ka-ching (geldregen).
+- GIVEAWAY-WINNAAR: wint iemand een giveaway (bijv. een Whatnot giftcard), dan
+  krijgt de banner een eigen groot effect: "GIVEAWAY WINNAAR!" met de naam en
+  wat hij/zij wint (9 seconden). De tool herkent een giveaway-order vanzelf
+  (order van 0 euro, of 'giveaway'/'giftcard' in de titel). Komt er geen order
+  binnen (zoals soms bij een giftcard)? Klik dan in het tabblad Wachtrij op
+  "Giveaway-winnaar" en typ de naam.
+  Een gewonnen giftcard krijgt geen label en komt niet in de wachtrij.
+  Eenmalig nodig: na de update 1x op "Nieuwe banner ophalen" drukken.
+  Let op: de wachtrij staat alleen in beeld als de BANNER aan staat (niet de
+  hit counter).
+- Labels komen standaard pas uit de printer als die koper aan de beurt is.
+  Is er niemand aan de beurt (lege wachtrij), dan is een nieuwe koper meteen
+  aan de beurt en komt zijn label er meteen uit. Wie daarna koopt, wacht in
+  de rij: dat label komt als jullie op VOLGENDE klikken (of de clicker).
+  "Label nu-klant opnieuw" print de sticker van de huidige koper nog een keer.
+  Liever weer meteen printen bij elke verkoop? Haal het vinkje
+  "Label pas printen bij 'Volgende'" weg (tabblad Wachtrij).
+- Na "Update installeren" zet de tool ook zelf de nieuwste banner in OBS
+  (alleen als die op GitHub is veranderd).
+
+UPDATES
+- Het programma kijkt zelf elke 5 minuten of er een nieuwe versie is.
+- Is die er, dan verschijnt rechtsboven een GOUDEN knop
+  "Nieuwe versie ... - klik om bij te werken" (en op het grote scherm een
+  knop "Update"). Eén klik: hij werkt zichzelf bij en start opnieuw.
+  Je instellingen, wachtrij en sleutel blijven bewaard.
+- Loopt er een flashsale? Dan kan bijwerken pas als die klaar is.
+- Geen haast: de knop blijft staan tot je erop klikt.
+- Zelf controleren: Instellingen > "Nu controleren".
+- Ging er iets mis? De vorige versie staat in de map als
+  "WhatnotStickerprinter.vorige-versie.ps1".
+
+
+ER GAAT IETS MIS?
+- Zwart venster flitst weg en er opent niks: start "Probleemoplossing.bat".
+  Dat venster blijft open en laat de foutmelding zien. Maak daar een foto van.
+- Bovenin staat iets in ROOD: lees wat er staat, daar staat de oorzaak.
+- "Koper onbekend" op de sticker: de API-sleutel mist het vinkje
+  "Klanten lezen". Maak een nieuwe sleutel aan (zie stap 3) en vul die in
+  via Instellingen > "API-sleutel wijzigen".
+- "Whatnot weigert de sleutel": de sleutel is verlopen of fout.
+  Maak een nieuwe aan en vul die in via Instellingen > "API-sleutel wijzigen".
+- "Printer niet gevonden" / er komt niks uit: staat de DYMO aan en is hij
+  verbonden? Kies hem opnieuw bovenin en probeer "Testlabel".
+- "Geen verbinding met Whatnot": internet weg of Whatnot even traag.
+  Het programma blijft het zelf opnieuw proberen.
+- Sticker scheef, te klein of half van het label af: klik "Instellingen".
+  Kies bij Labelformaat het formaat met 11352 (25 x 54 mm), klik
+  "Opslaan + testlabel". Nog niet goed? Schuif hem met de mm-vakjes op zijn
+  plek en probeer opnieuw.
+- Andere printer of andere labelrollen (bijv. 89 x 28 mm)? Kies bovenin de
+  nieuwe printer. Ga dan naar Instellingen en kies bij Labelformaat de maat
+  van je labels (staat hij er niet tussen, kies dan "Eigen maat: ...").
+  Klik "Opslaan + testlabel". De sticker past zich aan de labelmaat aan.
+- Regel in de lijst is ROOD (FOUT): die sticker is niet geprint.
+  Selecteer de regel en klik "Herprint geselecteerde".
+- Komt er niks uit tijdens een show? Check of het vinkje
+  "Alleen verkopen uit live shows" aan staat en of je echt live bent.
+
+Kom je er niet uit? Stuur een foto van het scherm naar Dennis.
+
+FLASHSALES (vanaf versie 2.3)
+=============================
+In het tabblad "Flashsales" zet je de prijs van producten op Whatnot
+tijdelijk lager. Na afloop zet het programma de normale prijs vanzelf terug.
+
+EENMALIG: je API-sleutel moet ook bij de producten mogen.
+  - Maak op whatnot.com/dashboard/developer een nieuwe sleutel met:
+      [x] Bestellingen lezen
+      [x] Klanten lezen
+      [x] Voorraad lezen      (read:inventory)
+      [x] Voorraad schrijven  (write:inventory)
+  - Klik in het programma op Instellingen > "API-sleutel wijzigen" en plak hem.
+  - Klik in het tabblad Flashsales op "Producten verversen".
+
+ZO START JE EEN FLASHSALE
+  1. Typ in een of meer vakken bij "Flashprijs" zelf de prijs (bijv. 4,99).
+     Het vinkje gaat dan vanzelf aan.
+  2. Kies de duur: 5, 10, 15, 20, 30, 60, 90 of 120 minuten.
+  3. Klik op "Start flashsale".
+
+BEVEILIGING
+  - Meer dan 35% korting? Dan wordt het rood en vraagt het programma
+    "Weet je dit zeker?". Standaard staat "Nee" geselecteerd.
+  - Een gestarte flashsale loopt ALTIJD tot het einde. Stoppen kan niet.
+    Controleer dus goed voordat je op Start klikt.
+  - Programma afgesloten of pc uitgevallen tijdens een flashsale?
+    Bij de volgende start worden de normale prijzen meteen teruggezet.
+
+HANDIG
+  - Per set flashen: kies bij "Set" bijvoorbeeld Ascended Heroes en klik
+    "Hele set aanvinken". Alle producten met die setnaam in de titel worden
+    aangevinkt. Typ daarna per product de flashprijs.
+    Mist er een set? Klik "Sets bewerken" en voeg de naam toe.
+  - "Laatste flashsale opnieuw": vult dezelfde producten, prijzen en duur
+    weer in. Daarna nog zelf op Start klikken.
+  - "Opslaan als preset": bewaar een vaste flashsale onder een naam.
+  - Stream-overlay: het programma schrijft de lopende flashsale met
+    aftelklok in het bestand
+      %APPDATA%\WhatnotStickerprinter\flash_banner.txt
+    In OBS/Streamlabs: voeg een Tekst-bron toe, kies "Lees uit bestand"
+    en selecteer dit bestand. Zonder flashsale is het bestand leeg.
+
+BREAK-OVERLAY (vanaf versie 3.20)
+- Het break-dashboard staat online: https://thetcgplug-break.thetcgplug.workers.dev/
+  Gebruik daar NIET de stickerprinter-pagina (/printer): de labels komen al uit
+  deze tool. Anders krijg je dubbele labels.
+- Zet de overlay van het break-dashboard in OBS als Browser-bron (1080 x 1920),
+  in DEZELFDE scene als de hit counter en de banner. Geef hem een duidelijke
+  naam, bijv. "Break overlay".
+- In de tool: tabblad 'OBS / afstand' > 'Verbinden + bronnen ophalen' en kies bij
+  'Bron break-overlay' de juiste bron.
+- Wisselen: knop TOON BREAK-OVERLAY in de tool, of BREAK-OVERLAY op de telefoon.
+  Dan staat alleen de break-overlay in beeld (banner en hit counter uit).
+  Met BANNER of HIT COUNTER ga je weer terug.
+- Tijdens de break doet de break-overlay de giveaway-winnaar. De wachtrij en de
+  aankoop-effecten zitten in de banner en zijn dan niet in beeld; de labels
+  komen gewoon uit de printer.
+- Liever met OBS-scenes? Maak een scene "Break" met de overlay en zonder banner
+  en klik in OBS op die scene. Kan allebei.
+
+VOLGDOEL IN DE BANNER (vanaf versie 3.21)
+- Slide "VOLG ONS OP WHATNOT!" met een gouden balk: bijv. 1.234 / 1.500 VOLGERS.
+- Invullen: telefoon > 'Volgdoel bijwerken', of in de tool: tabblad
+  'OBS / afstand' > 'Volgdoel in de banner'. Het aantal volgers vul je zelf in
+  (Whatnot geeft dat niet door via de koppeling).
+- Doel 0 = de slide staat uit. Doel gehaald = 'DOEL GEHAALD!' met confetti.
+
+SINGLE SHOW-MODUS (vanaf versie 3.22)
+- Aanzetten: telefoon > Single show-modus AAN, of in de tool: tabblad Wachtrij >
+  vinkje 'SINGLE SHOW'. Bovenin de tool staat dan 'SINGLE SHOW-MODUS'.
+- Dan: bij de EERSTE aankoop van een koper in de show komt meteen 1 label.
+  Volgende aankopen van dezelfde koper: geen label ('Zelfde koper' in de lijst).
+  Geen wachtrij en geen aankoop-effecten in de banner.
+- Na de show: UIT zetten. Alles staat dan weer zoals het was (wachtrij, label
+  bij Volgende, effecten).
