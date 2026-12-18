@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.25'
+$AppVersion = '3.26'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -2682,6 +2682,7 @@ function Send-RemoteStatus([string]$note = '') {
     } catch { Write-Log "Status versturen mislukt: $_" }
 }
 function Invoke-RemoteCommand([string]$cmd) {
+    $script:RemoteFastUntil = (Get-Date).AddSeconds(90)
     Write-Log "Afstandsbediening: $cmd"
     switch ($cmd) {
         'hit'    { if (Set-OverlayShown 'hit' $true) { Send-RemoteStatus 'Hit counter staat in beeld' } else { Send-RemoteStatus ('Lukt niet: ' + $lblObsState.Text) } }
@@ -2724,6 +2725,7 @@ function Process-RemoteLines([string]$text) {
     }
 }
 
+$script:RemoteFastUntil = Get-Date
 $remoteTimer = New-Object System.Windows.Forms.Timer; $remoteTimer.Interval = 1000
 $script:RemoteNextPoll = Get-Date
 $remoteTimer.add_Tick({
@@ -2734,7 +2736,8 @@ $remoteTimer.add_Tick({
             $t = $script:RemoteTask; $script:RemoteTask = $null
             if ($t.Status -eq 'RanToCompletion') { Process-RemoteLines $t.Result; $lblRemote.Text = 'Afstandsbediening: AAN - laatste controle ' + (Get-Date -Format 'HH:mm:ss'); $lblRemote.ForeColor = $ThGreenText }
             else { $lblRemote.Text = 'Afstandsbediening: geen verbinding, probeert opnieuw...'; $lblRemote.ForeColor = [System.Drawing.Color]::DarkOrange }
-            $script:RemoteNextPoll = (Get-Date).AddSeconds(5)
+            # rustig controleren (elke 15 sec), na een opdracht even snel (3 sec) - te vaak vragen laat ntfy.sh het kanaal blokkeren
+            $script:RemoteNextPoll = (Get-Date).AddSeconds($(if ((Get-Date) -lt $script:RemoteFastUntil) { 3 } else { 15 }))
         }
         if ((Get-Date) -ge $script:RemoteNextPoll) {
             $script:RemoteTask = $script:Http.GetStringAsync("https://ntfy.sh/$RemoteTopic/json?poll=1&since=$($script:RemoteSince)")
