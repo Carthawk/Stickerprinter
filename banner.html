@@ -476,7 +476,7 @@ const GRAPJES = {
 };
 const EFFECT_TEKSTEN = { 1: 'NIEUWE AANKOOP!', 2: 'GEKOCHT!', 3: 'NIEUWE AANKOOP!', 4: 'BEDANKT VOOR JE AANKOOP!', 5: 'NIEUWE BESTELLING!', 6: 'NIEUWE AANKOOP!', 7: 'GEKOCHT!', 8: 'NIEUWE BESTELLING!', 9: 'NIEUWE AANKOOP!', 10: 'KA-CHING!' };
 const SLIDES = [
-  { kicker: 'BUYERS GIVEAWAY \u2022 23:30', head: 'DOE NU JE AANKOOP!', subs: ['EN JOIN DE GIVEAWAY LATER VANDAAG!', 'WIN DE BLACK BOLT & WHITE FLARE POSTER COLLECTION!'], product: 'bwposter', seconden: 25, icoon: 'cadeau', kleur: '#e8be5c' },
+  { uit: true, kicker: 'BUYERS GIVEAWAY \u2022 23:30', head: 'DOE NU JE AANKOOP!', subs: ['EN JOIN DE GIVEAWAY LATER VANDAAG!', 'WIN DE BLACK BOLT & WHITE FLARE POSTER COLLECTION!'], product: 'bwposter', seconden: 25, icoon: 'cadeau', kleur: '#e8be5c' },
   { uit: true, kicker: 'BUYERS GIVEAWAY \u2022 23:30', head: 'DOE NU EEN AANKOOP!', subs: ['EN DOE MEE OM 23:30!', 'WIN DE 30TH ELITE TRAINER BOX!'], product: 'etb30', seconden: 25, icoon: 'cadeau', kleur: '#e8be5c' },
   { uit: true, kicker: 'BUYERS GIVEAWAY \u2022 01:00', head: 'DOE NU EEN AANKOOP!', subs: ['WIN DE 30TH POK\u00c9MON CENTER ETB!', 'WE GEVEN HEM OM 01:00 WEG!'], product: 'etbpc', seconden: 15, icoon: 'cadeau', kleur: '#e8be5c' },
   { uit: true, kicker: 'VANAVOND \u2022 VANAF 17:00', head: 'PACKJESAVOND!', sint: true, sub: 'WE STROOIEN MET DIKKE FLASHSALES & GIVEAWAYS!', icoon: 'cadeau', kleur: '#ff6b5a' },
@@ -947,9 +947,23 @@ function detectWinner(d) {
   if (!d || !('winner' in d)) return false;
   const k = d.winner ? d.winner.time : '';
   let fired = false;
-  if (winKey !== null && k && k !== winKey && WINNAAR_EFFECT) { winnerEffect(d.winner.buyer, d.winner.prize); fired = true; }
+  if (winKey !== null && k && k !== winKey && WINNAAR_EFFECT && zichtbaar()) { winnerEffect(d.winner.buyer, d.winner.prize); fired = true; }
   winKey = k; return fired;
 }
+// Staat de banner verborgen in OBS (bijv. break-overlay in beeld), dan tekent de browser niets,
+// maar lopen de tellers door. Effecten die dan binnenkomen werden opgespaard en kwamen bij terugkeer
+// allemaal tegelijk (een minuut confetti). Nu: tijdens verborgen geen effecten, en bij terugkeer alles leeg.
+let lastFrame = Date.now();
+let obsZicht = true;
+function zichtbaar() { return obsZicht && !document.hidden && Date.now() - lastFrame < 1500; }
+function resetFx() {
+  try { parts.length = 0; bolts.length = 0; boltUntil = 0; fxc.clearRect(0, 0, fx.width, fx.height); } catch (e) {}
+  try { boom.className = 'boom'; banner.classList.remove('shake', 'shake3'); } catch (e) {}
+  try { runEl.className = 'runner'; runEl.innerHTML = ''; runUntil = 0; } catch (e) {}
+  try { const h = document.getElementById('hunt'); h.className = 'hunt'; h.innerHTML = ''; } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { resetFx(); lastFrame = Date.now(); } });
+window.addEventListener('obsSourceVisibleChanged', e => { obsZicht = !!(e && e.detail && e.detail.visible); if (obsZicht) { resetFx(); lastFrame = Date.now(); } });
 // nieuwe aankoop herkennen
 let lastAddKey = null, prevWaitLen = null, prevHadNow = null;
 function detectPurchase(d, stil) {
@@ -967,7 +981,7 @@ function detectPurchase(d, stil) {
     }
     prevWaitLen = w; prevHadNow = hn;
   }
-  if (buyer && EFFECT_NIEUWE_AANKOOP && !stil) explode(buyer, items);   // tijdens het winnaar-effect geen aankoop-explosie
+  if (buyer && EFFECT_NIEUWE_AANKOOP && !stil && zichtbaar()) explode(buyer, items);   // banner verborgen (break-overlay in beeld)? dan geen effect opsparen   // tijdens het winnaar-effect geen aankoop-explosie
 }
 // De tool schrijft wachtrij_data.js naast deze banner; elke seconde opnieuw inlezen
 // (OBS opent lokale bestanden als http://absolute/..., een browser als file:///...)
@@ -984,7 +998,7 @@ if (WACHTRIJ_TONEN && !/github\.io$/i.test(location.hostname)) { poll(); setInte
 // sterretjes
 const cv = document.getElementById('stars'), cx = cv.getContext('2d'); let stars = [];
 function size() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; stars = Array.from({ length: Math.round(cv.width / 9) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 1.3 + .3, p: Math.random() * 6.3, s: .4 + Math.random() * 1.2 })); fit(); }
-function draw(t) { cx.clearRect(0, 0, cv.width, cv.height); for (const s of stars) { const a = .25 + .55 * (Math.sin(t / 1000 * s.s + s.p) + 1) / 2; cx.fillStyle = `rgba(255,232,180,${a})`; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); } requestAnimationFrame(draw); }
+function draw(t) { { const nu = Date.now(); if (nu - lastFrame > 2000) resetFx(); lastFrame = nu; } cx.clearRect(0, 0, cv.width, cv.height); for (const s of stars) { const a = .25 + .55 * (Math.sin(t / 1000 * s.s + s.p) + 1) / 2; cx.fillStyle = `rgba(255,232,180,${a})`; cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, 7); cx.fill(); } requestAnimationFrame(draw); }
 // ---------- kerstrand: dennentak met lampjes, sneeuw op de rand, kerstballen ----------
 const KERSTRAND = true;
 if (KERSTRAND) {
