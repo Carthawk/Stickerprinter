@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.27'
+$AppVersion = '3.28'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -315,7 +315,7 @@ function Draw-Label($ev, $d) {
     $black = [System.Drawing.Brushes]::Black
 
     # Logo links, vierkant vak over de volle hoogte
-    if ($script:LogoImg) {
+    if ($script:LogoImg -and -not ($d.Custom -and $d.NoLogo)) {
         $box = $b.Height - 2 * $padY
         $img = $script:LogoImg
         $scale = [Math]::Min($box / $img.Width, $box / $img.Height)
@@ -324,6 +324,30 @@ function Draw-Label($ev, $d) {
         $g.DrawImage($img, [single]$x, [single]($b.Y + $padY + ($box - $lh) / 2), [single]$lw, [single]$lh)
         $x += $lw + 6 * $k
         $w -= $lw + 6 * $k
+    }
+
+    # Eigen sticker (zelf getypt): grote regel + eventueel een kleinere tweede regel
+    if ($d.Custom) {
+        $l1 = [string]$d.Buyer; $l2 = [string]$d.Line2
+        $areaH = $bottom - $y
+        $bold = [System.Drawing.FontStyle]::Bold
+        $m1 = $(if ($l2) { 22 * $k } else { 30 * $k }); $m2 = 14 * $k
+        while ($true) {
+            $f1 = Get-FitFont $g $l1 $w $m1 $bold
+            $h1 = $g.MeasureString($l1, $f1).Height
+            $f2 = $null; $h2 = 0
+            if ($l2) { $f2 = Get-FitFont $g $l2 $w $m2 ([System.Drawing.FontStyle]::Regular); $h2 = $g.MeasureString($l2, $f2).Height }
+            if (($h1 + $h2) -le ($areaH + 6 * $k) -or $m1 -le 8) { break }
+            $f1.Dispose(); if ($f2) { $f2.Dispose() }
+            $m1 -= 1; if ($m2 -gt 8) { $m2 -= 0.5 }
+        }
+        $top = $y + [Math]::Max(0, ($areaH - $h1 - $h2) / 2)
+        $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center
+        $g.DrawString($l1, $f1, $black, (New-Object System.Drawing.RectangleF([single]$x, [single]$top, [single]$w, [single]($h1 + 2))), $sf)
+        if ($l2) { $g.DrawString($l2, $f2, $black, (New-Object System.Drawing.RectangleF([single]$x, [single]($top + $h1 - 2 * $k), [single]$w, [single]($h2 + 2))), $sf); $f2.Dispose() }
+        $f1.Dispose(); $sf.Dispose()
+        $ev.HasMorePages = $false
+        return
     }
 
     # Koper bovenaan: zo groot mogelijk, maar altijd op 1 regel
@@ -682,6 +706,12 @@ $form.Controls.Add($btnNoLogo)
 $btnHelp = New-Object System.Windows.Forms.Button
 $btnHelp.Text = 'Uitleg'
 $btnHelp.Location = New-Object System.Drawing.Point(318, 475); $btnHelp.Size = New-Object System.Drawing.Size(90, 30)
+$btnCustom = New-Object System.Windows.Forms.Button
+$btnCustom.Text = 'Eigen sticker typen'
+$btnCustom.Location = New-Object System.Drawing.Point(416, 475); $btnCustom.Size = New-Object System.Drawing.Size(150, 30)
+$btnCustom.Anchor = 'Bottom,Left'
+$form.Controls.Add($btnCustom)
+
 $btnNewBreak = New-Object System.Windows.Forms.Button
 $btnNewBreak.Text = 'Nieuwe break'
 $btnNewBreak.Location = New-Object System.Drawing.Point(190, 475); $btnNewBreak.Size = New-Object System.Drawing.Size(120, 30)
@@ -2817,6 +2847,38 @@ $btnTest.add_Click({
     try { Print-Label $d; Add-Row $d 'Test' }
     catch { [System.Windows.Forms.MessageBox]::Show("Testlabel mislukt: $($_.Exception.Message)", 'Fout') | Out-Null }
 })
+function Show-CustomLabel {
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = 'Eigen sticker typen'; $f.StartPosition = 'CenterParent'; $f.FormBorderStyle = 'FixedDialog'
+    $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.ClientSize = New-Object System.Drawing.Size(420, 250)
+    $f.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+    try { $f.BackColor = $ThBg; $f.ForeColor = $ThText } catch {}
+    $l1 = New-Object System.Windows.Forms.Label; $l1.Text = 'Grote tekst (bijv. een naam):'; $l1.Location = New-Object System.Drawing.Point(14, 12); $l1.AutoSize = $true
+    $t1 = New-Object System.Windows.Forms.TextBox; $t1.Location = New-Object System.Drawing.Point(14, 36); $t1.Size = New-Object System.Drawing.Size(390, 28); $t1.MaxLength = 40
+    $l2 = New-Object System.Windows.Forms.Label; $l2.Text = 'Tweede regel (mag leeg blijven):'; $l2.Location = New-Object System.Drawing.Point(14, 74); $l2.AutoSize = $true
+    $t2 = New-Object System.Windows.Forms.TextBox; $t2.Location = New-Object System.Drawing.Point(14, 98); $t2.Size = New-Object System.Drawing.Size(390, 28); $t2.MaxLength = 60
+    $la = New-Object System.Windows.Forms.Label; $la.Text = 'Aantal:'; $la.Location = New-Object System.Drawing.Point(14, 142); $la.AutoSize = $true
+    $na = New-Object System.Windows.Forms.NumericUpDown; $na.Location = New-Object System.Drawing.Point(74, 139); $na.Size = New-Object System.Drawing.Size(60, 28); $na.Minimum = 1; $na.Maximum = 20; $na.Value = 1
+    $cl = New-Object System.Windows.Forms.CheckBox; $cl.Text = 'Met logo'; $cl.Location = New-Object System.Drawing.Point(160, 141); $cl.AutoSize = $true; $cl.Checked = $true
+    $bp = New-Object System.Windows.Forms.Button; $bp.Text = 'Printen'; $bp.Location = New-Object System.Drawing.Point(214, 196); $bp.Size = New-Object System.Drawing.Size(100, 34)
+    $bc = New-Object System.Windows.Forms.Button; $bc.Text = 'Annuleren'; $bc.Location = New-Object System.Drawing.Point(320, 196); $bc.Size = New-Object System.Drawing.Size(86, 34); $bc.DialogResult = 'Cancel'
+    $f.Controls.AddRange(@($l1, $t1, $l2, $t2, $la, $na, $cl, $bp, $bc)); $f.AcceptButton = $bp; $f.CancelButton = $bc
+    $bp.add_Click({
+        $txt = $t1.Text.Trim()
+        if (-not $txt) { [System.Windows.Forms.MessageBox]::Show('Typ eerst de grote tekst.', 'Eigen sticker') | Out-Null; return }
+        $d = [pscustomobject]@{ Custom = $true; NoLogo = (-not $cl.Checked); OrderId = '-'; Buyer = $txt; Line2 = $t2.Text.Trim(); Product = $(if ($t2.Text.Trim()) { $t2.Text.Trim() } else { '(eigen sticker)' }); Price = ''; Time = (Get-Date) }
+        try {
+            for ($i = 0; $i -lt [int]$na.Value; $i++) { Print-Label $d }
+            Add-Row $d $(if ([int]$na.Value -gt 1) { "Eigen sticker ($([int]$na.Value)x)" } else { 'Eigen sticker' })
+            Write-Log ("Eigen sticker geprint: {0} / {1} ({2}x)" -f $d.Buyer, $d.Line2, [int]$na.Value)
+            Set-Status ("Eigen sticker geprint: {0}" -f $d.Buyer) 'ok'
+            $f.DialogResult = 'OK'; $f.Close()
+        } catch { [System.Windows.Forms.MessageBox]::Show("Printen mislukt: $($_.Exception.Message)", 'Fout') | Out-Null }
+    })
+    [void]$f.ShowDialog($form)
+    $f.Dispose()
+}
+$btnCustom.add_Click({ Show-CustomLabel })
 $cmbPrinter.add_SelectedIndexChanged({ $script:Config.Printer = [string]$cmbPrinter.SelectedItem; Save-Config })
 $chkShows.add_CheckedChanged({ $script:Config.OnlyShows = $chkShows.Checked; Save-Config })
 $chkBuyer.add_CheckedChanged({ $script:Config.PerBuyer = $chkBuyer.Checked; Save-Config })

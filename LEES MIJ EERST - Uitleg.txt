@@ -283,3 +283,11 @@ Tabblad Wachtrij, vinkje 'Geen labels voor breaks' (staat standaard AAN):
 - Gewone shop-aankopen tijdens een break krijgen gewoon een label.
 - In het tabblad Verkopen zie je zulke aankopen staan als 'Break (geen label)'.
 - Vinkje uit = break-aankopen krijgen weer labels zoals vroeger.
+
+EIGEN STICKER TYPEN (vanaf versie 3.28)
+=======================================
+Knop 'Eigen sticker typen' onderaan het venster:
+- Typ een grote tekst (bijv. de naam van een koper) en eventueel een tweede regel.
+- Kies het aantal (1 t/m 20) en of het logo erop moet, en klik Printen.
+- Handig voor bijvoorbeeld een bakje of doos voor iemand.
+- De sticker komt in het tabblad Verkopen te staan, zodat je hem later kunt herprinten.
