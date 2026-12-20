@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.26'
+$AppVersion = '3.27'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -58,11 +58,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; ObsBreakSource = ''; FollowCount = 0; FollowGoal = 0; FollowPlatform = 'Whatnot'; SingleMode = $false; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; ObsBreakSource = ''; FollowCount = 0; FollowGoal = 0; FollowPlatform = 'Whatnot'; SingleMode = $false; SkipBreaks = $true; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','ObsBreakSource','FollowCount','FollowGoal','FollowPlatform','SingleMode','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','ObsBreakSource','FollowCount','FollowGoal','FollowPlatform','SingleMode','SkipBreaks','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -835,7 +835,8 @@ function Poll {
         foreach ($o in $new) {
             $data = New-LabelData $o
             # Giveaway gewonnen? Dan krijgt de winnaar een eigen effect in de banner
-            if (Test-IsGiveaway $o $data) {
+            $isGa = Test-IsGiveaway $o $data
+            if ($isGa) {
                 Write-Log ("Giveaway-order {0}: {1} | {2}" -f $o.id, $data.Buyer, (@($data.Titles) -join ' / '))
                 if ($o.buyer -and $o.buyer.username) { Set-Winner $data.Buyer (Get-GiveawayPrize $data) }
                 # Giftcard: niets te verpakken, dus geen label en niet in de wachtrij
@@ -844,6 +845,14 @@ function Poll {
                     [void]$script:Seen.Add([string]$o.id)
                     continue
                 }
+            }
+            # Break-spots (het woord 'break' in de titel): geen label en niet in de wachtrij,
+            # die worden na de break uit de overlay gehaald. Giveaways en gewone shop-aankopen wel.
+            if (-not $isGa -and $script:Config.SkipBreaks -and ((@($data.Titles) -join ' ') -match '(?i)break')) {
+                Add-Row $data 'Break (geen label)'
+                Write-Log ("Break-aankoop overgeslagen: order {0} ({1}) {2}" -f $data.OrderId, $data.Buyer, (@($data.Titles) -join ' / '))
+                [void]$script:Seen.Add([string]$o.id)
+                continue
             }
             # SINGLE SHOW-modus: 1 label per koper per show, meteen printen, niet in de wachtrij / geen effecten
             if ($script:Config.SingleMode) {
@@ -1885,8 +1894,13 @@ function Set-SingleMode([bool]$on) {
     Write-Log ("Single show-modus: " + $(if ($on) { 'AAN' } else { 'UIT' }))
 }
 $chkSingle.add_CheckedChanged({ if ([bool]$script:Config.SingleMode -ne $chkSingle.Checked) { Set-SingleMode $chkSingle.Checked; Set-Status $(if ($chkSingle.Checked) { 'Single show-modus AAN: 1 label per koper, geen wachtrij of effecten.' } else { 'Single show-modus UIT: alles weer zoals normaal.' }) 'ok' } })
-$flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys, $chkSingle))
+$chkSkipBrk = New-Object System.Windows.Forms.CheckBox; $chkSkipBrk.Text = 'Geen labels voor breaks'; $chkSkipBrk.AutoSize = $true
+$chkSkipBrk.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold); $chkSkipBrk.ForeColor = [System.Drawing.Color]::FromArgb(255, 196, 120)
+$chkSkipBrk.Margin = New-Object System.Windows.Forms.Padding(16, 6, 0, 0); $chkSkipBrk.Checked = [bool]$script:Config.SkipBreaks
+$chkSkipBrk.add_CheckedChanged({ $script:Config.SkipBreaks = $chkSkipBrk.Checked; Save-Config; Set-Status $(if ($chkSkipBrk.Checked) { "Breaks: geen labels voor aankopen met 'break' in de titel." } else { 'Breaks: er komen weer labels voor break-aankopen.' }) 'ok' })
+$flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys, $chkSingle, $chkSkipBrk))
 $tipQ = New-Object System.Windows.Forms.ToolTip
+$tipQ.SetToolTip($chkSkipBrk, 'Aan: aankopen met het woord break in de titel krijgen geen label en komen niet in de wachtrij (die haal je na de break uit de overlay). Giveaways (behalve giftcards) en gewone shop-aankopen worden wel geprint.')
 $tipQ.SetToolTip($chkSingle, 'Aan: bij de eerste aankoop van een koper in deze show komt meteen een label; volgende aankopen van die koper niet. Niets in de wachtrij en geen aankoop-effecten in de banner. Uit: alles weer zoals normaal.')
 $tipQ.SetToolTip($chkQPrint, 'Aan: de sticker komt pas uit de printer als die koper aan de beurt is (Volgende of clicker). Uit: meteen bij elke verkoop.')
 $chkQPrint.add_CheckedChanged({

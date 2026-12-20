@@ -273,3 +273,13 @@ SINGLE SHOW-MODUS (vanaf versie 3.22)
   Geen wachtrij en geen aankoop-effecten in de banner.
 - Na de show: UIT zetten. Alles staat dan weer zoals het was (wachtrij, label
   bij Volgende, effecten).
+
+GEEN LABELS VOOR BREAKS (vanaf versie 3.27)
+==========================================
+Tabblad Wachtrij, vinkje 'Geen labels voor breaks' (staat standaard AAN):
+- Aankopen met het woord 'break' in de titel krijgen GEEN label en komen niet in de wachtrij.
+  Die haal je na de break uit de overlay.
+- Giveaways krijgen WEL een label (giftcards niet, die nooit).
+- Gewone shop-aankopen tijdens een break krijgen gewoon een label.
+- In het tabblad Verkopen zie je zulke aankopen staan als 'Break (geen label)'.
+- Vinkje uit = break-aankopen krijgen weer labels zoals vroeger.
