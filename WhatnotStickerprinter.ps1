@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.29'
+$AppVersion = '3.30'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -58,11 +58,11 @@ function Read-JsonList($path) {
 
 # ---------- Instellingen ----------
 function Load-Config {
-    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; ObsBreakSource = ''; FollowCount = 0; FollowGoal = 0; FollowPlatform = 'Whatnot'; SingleMode = $false; SkipBreaks = $true; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
+    $c = [ordered]@{ TokenEnc = ''; Printer = ''; IntervalSec = 5; OnlyShows = $true; LogoPath = ''; InstallTime = ''; PaperName = ''; OffXmm = 0; OffYmm = 0; ScalePct = 100; PerBuyer = $true; BreakWords = 'break, spot'; BreakRound = 1; UpdateUrl = ''; RequirePaid = $true; FlashSets = ''; QueueHotkeys = $false; BigFlashPanel = $true; ObsPort = 4455; ObsPassEnc = ''; ObsHitSource = ''; ObsBanSource = ''; ObsBreakSource = ''; FollowCount = 0; FollowGoal = 0; FollowPlatform = 'Whatnot'; SingleMode = $false; SkipBreaks = $true; GiveawayHidden = $false; RemotePinEnc = ''; RemoteLastTs = 0; BannerUpdated = ''; PrevBanner = ''; PrintMode = 'queue'; QModeSet = $false; BannerAfterUpdate = $false; GiveawayWords = 'giveaway,give away,gift card,giftcard,cadeaukaart,cadeaubon'; GiveawayPrize = 'Whatnot giftcard' }
     if (Test-Path $ConfigPath) {
         try {
             $j = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','ObsBreakSource','FollowCount','FollowGoal','FollowPlatform','SingleMode','SkipBreaks','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
+            foreach ($k in @('TokenEnc','Printer','IntervalSec','OnlyShows','LogoPath','InstallTime','PaperName','OffXmm','OffYmm','ScalePct','PerBuyer','BreakWords','BreakRound','UpdateUrl','RequirePaid','FlashSets','QueueHotkeys','BigFlashPanel','ObsPort','ObsPassEnc','ObsHitSource','ObsBanSource','ObsBreakSource','FollowCount','FollowGoal','FollowPlatform','SingleMode','SkipBreaks','GiveawayHidden','RemotePinEnc','RemoteLastTs','BannerUpdated','PrevBanner','PrintMode','QModeSet','BannerAfterUpdate','GiveawayWords','GiveawayPrize')) {
                 if ($null -ne $j.$k) { $c[$k] = $j.$k }
             }
         } catch { Write-Log "Instellingen onleesbaar: $_" }
@@ -1809,7 +1809,7 @@ function Write-ObsFiles($cur, $wait) {
         # laatste nieuwe aankoop (voor het effect in de banner)
         $lastObj = $null
         if ($script:Queue.Count -gt 0) { $l = $script:Queue[$script:Queue.Count - 1]; $lastObj = [ordered]@{ buyer = [string]$l.Buyer; items = @($l.Items | ForEach-Object { [string]$_ }); time = [string]$l.Time + '|' + [string](@($l.Orders)[0]) } }
-        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; last = $lastObj; winner = $script:Winner; volgers = $(if ([int]$script:Config.FollowGoal -gt 0) { [ordered]@{ aantal = [int]$script:Config.FollowCount; doel = [int]$script:Config.FollowGoal; platform = [string]$script:Config.FollowPlatform } } else { $null }); updated = (Get-Date).ToString('HH:mm:ss') }
+        $obj = [ordered]@{ now = $nowObj; next = $nextArr; total = ($wait | Measure-Object).Count; last = $lastObj; winner = $script:Winner; volgers = $(if ([int]$script:Config.FollowGoal -gt 0) { [ordered]@{ aantal = [int]$script:Config.FollowCount; doel = [int]$script:Config.FollowGoal; platform = [string]$script:Config.FollowPlatform } } else { $null }); updated = (Get-Date).ToString('HH:mm:ss'); gaUit = [bool]$script:Config.GiveawayHidden }
         $js = 'window.WACHTRIJ = ' + (ConvertTo-Json -InputObject $obj -Depth 5 -Compress) + ';'
         [System.IO.File]::WriteAllText((Join-Path $dir 'wachtrij_data.js'), $js, (New-Object System.Text.UTF8Encoding($false)))
         # Ook naast de banner, zodat de wachtrij in de horizontale banner komt
@@ -1924,12 +1924,23 @@ function Set-SingleMode([bool]$on) {
     Write-Log ("Single show-modus: " + $(if ($on) { 'AAN' } else { 'UIT' }))
 }
 $chkSingle.add_CheckedChanged({ if ([bool]$script:Config.SingleMode -ne $chkSingle.Checked) { Set-SingleMode $chkSingle.Checked; Set-Status $(if ($chkSingle.Checked) { 'Single show-modus AAN: 1 label per koper, geen wachtrij of effecten.' } else { 'Single show-modus UIT: alles weer zoals normaal.' }) 'ok' } })
+function Set-GiveawayHidden([bool]$on) {
+    $script:Config.GiveawayHidden = $on; Save-Config
+    try { if ($chkGaUit.Checked -ne $on) { $chkGaUit.Checked = $on } } catch {}
+    try { Refresh-Queue } catch {}
+    Write-Log ("Giveaway in de banner: " + $(if ($on) { 'UIT (verborgen)' } else { 'weer AAN' }))
+}
+$chkGaUit = New-Object System.Windows.Forms.CheckBox; $chkGaUit.Text = 'Giveaway uit banner'; $chkGaUit.AutoSize = $true
+$chkGaUit.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold); $chkGaUit.ForeColor = [System.Drawing.Color]::FromArgb(255, 196, 120)
+$chkGaUit.Margin = New-Object System.Windows.Forms.Padding(16, 6, 0, 0); $chkGaUit.Checked = [bool]$script:Config.GiveawayHidden
+$chkGaUit.add_CheckedChanged({ if ([bool]$script:Config.GiveawayHidden -ne $chkGaUit.Checked) { Set-GiveawayHidden $chkGaUit.Checked; Set-Status $(if ($chkGaUit.Checked) { 'Giveaway-slide is uit de banner gehaald.' } else { 'Giveaway-slide staat weer in de banner.' }) 'ok' } })
 $chkSkipBrk = New-Object System.Windows.Forms.CheckBox; $chkSkipBrk.Text = 'Geen labels voor breaks'; $chkSkipBrk.AutoSize = $true
 $chkSkipBrk.Font = New-Object System.Drawing.Font('Segoe UI', 9.5, [System.Drawing.FontStyle]::Bold); $chkSkipBrk.ForeColor = [System.Drawing.Color]::FromArgb(255, 196, 120)
 $chkSkipBrk.Margin = New-Object System.Windows.Forms.Padding(16, 6, 0, 0); $chkSkipBrk.Checked = [bool]$script:Config.SkipBreaks
 $chkSkipBrk.add_CheckedChanged({ $script:Config.SkipBreaks = $chkSkipBrk.Checked; Save-Config; Set-Status $(if ($chkSkipBrk.Checked) { "Breaks: geen labels voor aankopen met 'break' in de titel." } else { 'Breaks: er komen weer labels voor break-aankopen.' }) 'ok' })
-$flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys, $chkSingle, $chkSkipBrk))
+$flQOpt.Controls.AddRange(@($btnQWin, $btnQBig, $btnQLabel, $btnQClear, $chkQPrint, $chkQKeys, $chkSingle, $chkSkipBrk, $chkGaUit))
 $tipQ = New-Object System.Windows.Forms.ToolTip
+$tipQ.SetToolTip($chkGaUit, 'Aan: de buyers-giveaway verdwijnt uit de banner (bijv. als de giveaway is gedaan). Gaat vanzelf weer uit als je een nieuwe banner ophaalt.')
 $tipQ.SetToolTip($chkSkipBrk, 'Aan: aankopen met het woord break in de titel krijgen geen label en komen niet in de wachtrij (die haal je na de break uit de overlay). Giveaways (behalve giftcards) en gewone shop-aankopen worden wel geprint.')
 $tipQ.SetToolTip($chkSingle, 'Aan: bij de eerste aankoop van een koper in deze show komt meteen een label; volgende aankopen van die koper niet. Niets in de wachtrij en geen aankoop-effecten in de banner. Uit: alles weer zoals normaal.')
 $tipQ.SetToolTip($chkQPrint, 'Aan: de sticker komt pas uit de printer als die koper aan de beurt is (Volgende of clicker). Uit: meteen bij elke verkoop.')
@@ -2653,6 +2664,7 @@ function Update-BannerFromGitHub([bool]$quiet = $true) {
         [void](Obs-Request 'SetInputSettings' @{ inputName = $ban; inputSettings = $settings; overlay = $true })
         try { [void](Obs-Request 'PressInputPropertiesButton' @{ inputName = $ban; propertyName = 'refreshnocache' }) } catch {}
         $script:Config.BannerUpdated = (Get-Date).ToString('dd-MM HH:mm'); Save-Config
+        if ($script:Config.GiveawayHidden) { Set-GiveawayHidden $false }   # nieuwe banner = nieuwe giveaway weer tonen
         $msg = "Nieuwe banner staat erin ($($script:Config.BannerUpdated))"
         try { $lblObsState.Text = $msg; $lblObsState.ForeColor = $ThGreenText } catch {}
         Write-Log $msg
@@ -2721,6 +2733,7 @@ function Send-RemoteStatus([string]$note = '') {
             prev = [bool]$script:Config.PrevBanner
             volg = [int]$script:Config.FollowCount; doel = [int]$script:Config.FollowGoal
             single = [bool]$script:Config.SingleMode
+            ga = [bool]$script:Config.GiveawayHidden
         }
         $body = New-Object System.Net.Http.StringContent((ConvertTo-Json $st -Compress), [Text.Encoding]::UTF8, 'text/plain')
         [void]$script:Http.PostAsync("$RemoteRelay/s", $body)
@@ -2737,6 +2750,8 @@ function Invoke-RemoteCommand([string]$cmd) {
         'ping'   { Send-RemoteStatus 'Online' }
         'singleon'  { Set-SingleMode $true; Send-RemoteStatus 'Single show-modus AAN' }
         'singleoff' { Set-SingleMode $false; Send-RemoteStatus 'Single show-modus UIT (alles weer normaal)' }
+        'gaoff' { Set-GiveawayHidden $true; Send-RemoteStatus 'Giveaway is uit de banner gehaald' }
+        'gaon'  { Set-GiveawayHidden $false; Send-RemoteStatus 'Giveaway staat weer in de banner' }
         { $_ -like 'volg:*' } { $pp = $cmd.Split(':'); Set-Follow ([int]$pp[1]) ([int]$pp[2]); Send-RemoteStatus ('Volgdoel: ' + $pp[1] + ' / ' + $pp[2]) }
         'bannerupdate' { $m = Update-BannerFromGitHub $true; Send-RemoteStatus $m }
         'bannerprev'   { $m = Restore-PreviousBanner; Send-RemoteStatus $m }
@@ -2760,7 +2775,7 @@ function Process-RemoteLines([string]$text) {
         $parts = ([string]$ev.message).Split('|')
         if ($parts.Count -ne 3) { continue }
         $cmd = $parts[0]; $ts = $parts[1]; $sig = $parts[2]
-        if ((@('hit', 'banner', 'break', 'update', 'ping', 'bannerupdate', 'bannerprev', 'singleon', 'singleoff') -notcontains $cmd) -and ($cmd -notmatch '^volg:\d{1,8}:\d{1,8}$')) { continue }
+        if ((@('hit', 'banner', 'break', 'update', 'ping', 'bannerupdate', 'bannerprev', 'singleon', 'singleoff', 'gaoff', 'gaon') -notcontains $cmd) -and ($cmd -notmatch '^volg:\d{1,8}:\d{1,8}$')) { continue }
         $tsn = [int64]0; if (-not [int64]::TryParse($ts, [ref]$tsn)) { continue }
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         if ([Math]::Abs($now - $tsn) -gt 180) { Write-Log 'Afstandsbediening: verlopen opdracht genegeerd'; continue }

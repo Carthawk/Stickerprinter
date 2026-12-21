@@ -605,10 +605,14 @@ function volgAnim(k) {
     else if (A >= G) { txt.textContent = 'DOEL GEHAALD! ' + nf(A) + ' VOLGERS'; const [W, H, U] = fxSize(); burstAt(W / 2, H * .75, 140, GOLD, 9, U, true); fxStart(); }
   })(t0);
 }
+// buyers-giveaway uit de banner halen (knop in de tool / op de telefoon)
+let gaUit = false;
+function isGa(s) { return !!s && (s.giveaway || /GIVEAWAY/i.test(s.kicker || '')); }
+function setGaUit(v) { const n = !!v; if (n === gaUit) return; gaUit = n; if (gaUit && cur >= 0 && cur !== QI && isGa(SLIDES[cur])) next(); }
 function next() {
   clearTimeout(timer);
   if (qActive && cur !== QI && (WACHTRIJ_TUSSENDOOR || promo === SLIDES.length - 1 || cur === -1)) { show(QI, Q.kleur); }
-  else { let tries = 0; do { promo = (promo + 1) % SLIDES.length; } while (SLIDES[promo].volgdoel && !volgOk() && ++tries < SLIDES.length);
+  else { let tries = 0; do { promo = (promo + 1) % SLIDES.length; } while (((SLIDES[promo].volgdoel && !volgOk()) || (gaUit && isGa(SLIDES[promo]))) && ++tries < SLIDES.length);
     show(promo, SLIDES[promo].kleur || '#e8be5c'); if (SLIDES[promo].volgdoel) volgAnim(promo); }
   timer = setTimeout(next, (cur === QI ? SECONDEN_WACHTRIJ : (SLIDES[cur].seconden || SECONDEN_PER_SLIDE)) * 1000);
   msubStart();
@@ -991,7 +995,7 @@ function poll() {
   const old = document.getElementById('qdata'); if (old) old.remove();
   const sc = document.createElement('script'); sc.id = 'qdata';
   sc.src = 'wachtrij_data.js' + (qQuery ? '?t=' + Date.now() : '');
-  sc.onload = () => { try { setVolg(window.WACHTRIJ && window.WACHTRIJ.volgers); } catch (e) {} let w = false; try { w = detectWinner(window.WACHTRIJ); } catch (e) {} try { if (w || Date.now() < winEnd) { detectPurchase(window.WACHTRIJ, true); } else detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
+  sc.onload = () => { try { setVolg(window.WACHTRIJ && window.WACHTRIJ.volgers); } catch (e) {} try { setGaUit(window.WACHTRIJ && window.WACHTRIJ.gaUit); } catch (e) {} let w = false; try { w = detectWinner(window.WACHTRIJ); } catch (e) {} try { if (w || Date.now() < winEnd) { detectPurchase(window.WACHTRIJ, true); } else detectPurchase(window.WACHTRIJ); } catch (e) {} try { renderQueue(window.WACHTRIJ); } catch (e) {} };
   sc.onerror = () => { if (!window.WACHTRIJ) qQuery = !qQuery; };
   document.body.appendChild(sc);
 }

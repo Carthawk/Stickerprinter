@@ -72,6 +72,14 @@
     </div>
     <div style="height:14px"></div>
     <div class="card">
+      <div style="font-weight:800;margin-bottom:8px">Buyers-giveaway in de banner <span id="gaState" style="color:#8fd3ff"></span></div>
+      <div class="row">
+        <button class="big" id="bGaOff" style="padding:16px 8px;font-size:15px">UIT DE BANNER<br><span style="font-size:11px;font-weight:600">giveaway is gedaan</span></button>
+        <button class="big" id="bGaOn" style="padding:16px 8px;font-size:15px">WEER TONEN<br><span style="font-size:11px;font-weight:600">giveaway terug</span></button>
+      </div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="card">
       <div style="font-weight:800;margin-bottom:8px">Volgdoel in de banner</div>
       <div class="row">
         <label style="font-size:13px">Volgers nu<input id="vNu" type="number" inputmode="numeric" min="0" style="width:100%;margin-top:4px;padding:10px;font-size:18px;border-radius:10px;border:2px solid #4a3820;background:#140f0b;color:#f3ece0"></label>
@@ -138,6 +146,8 @@ $('bHit').onclick = () => send('hit', 'Hit counter wordt getoond...');
 $('bBan').onclick = () => send('banner', 'Banner wordt getoond...');
 $('bBrk').onclick = () => send('break', 'Break-overlay wordt getoond...');
 $('bSgOn').onclick = () => send('singleon', 'Single show-modus wordt aangezet...');
+$('bGaOff').onclick = () => send('gaoff', 'Giveaway wordt uit de banner gehaald...');
+$('bGaOn').onclick = () => send('gaon', 'Giveaway wordt weer getoond...');
 $('bSgOff').onclick = () => send('singleoff', 'Single show-modus wordt uitgezet...');
 $('bVolg').onclick = () => { const n = parseInt($('vNu').value || '0', 10), d = parseInt($('vDoel').value || '0', 10);
   if (isNaN(n) || isNaN(d) || n < 0 || d < 0) { $('msg').textContent = 'Vul geldige getallen in.'; return; }
@@ -165,6 +175,7 @@ function render(st, when) {
   const shown = st.shown === 'hit' ? 'Hit counter' : st.shown === 'banner' ? 'Banner' : st.shown === 'break' ? 'Break-overlay' : 'Onbekend';
   $('now').textContent = shown;
   if (st.doel !== undefined && document.activeElement !== $('vNu') && document.activeElement !== $('vDoel')) { if (!$('vNu').value) $('vNu').value = st.volg; if (!$('vDoel').value) $('vDoel').value = st.doel; }
+  if (st.ga !== undefined) { $('gaState').textContent = st.ga ? '(staat UIT de banner)' : '(staat in de banner)'; $('bGaOff').classList.toggle('on', !!st.ga); $('bGaOn').classList.toggle('on', !st.ga); }
   if (st.single !== undefined) { $('sgState').textContent = st.single ? '(staat AAN)' : '(staat uit)'; $('bSgOn').classList.toggle('on', !!st.single); $('bSgOff').classList.toggle('on', !st.single); }
   $('bHit').classList.toggle('on', st.shown === 'hit'); $('bBan').classList.toggle('on', st.shown === 'banner'); $('bBrk').classList.toggle('on', st.shown === 'break');
   const dot = ageMin < 12 ? 'ok' : 'old';

@@ -291,3 +291,10 @@ Knop 'Eigen sticker typen' onderaan het venster:
 - Kies het aantal (1 t/m 20) en of het logo erop moet, en klik Printen.
 - Handig voor bijvoorbeeld een bakje of doos voor iemand.
 - De sticker komt in het tabblad Verkopen te staan, zodat je hem later kunt herprinten.
+
+GIVEAWAY UIT DE BANNER HALEN (vanaf versie 3.30)
+================================================
+Is de buyers-giveaway gedaan? Haal hem zelf uit de banner:
+- Op de telefoon: kaart 'Buyers-giveaway in de banner' > UIT DE BANNER (of WEER TONEN).
+- In de tool: tabblad Wachtrij, vinkje 'Giveaway uit banner'.
+- Haal je een nieuwe banner op (met een nieuwe giveaway), dan staat de giveaway vanzelf weer aan.
