@@ -11,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppVersion = '3.28'
+$AppVersion = '3.29'
 $ApiBase    = 'https://api.whatnot.com/seller-api/rest/v2'
 # ---------- Zwart-goud thema ----------
 $ThBg     = [System.Drawing.Color]::FromArgb(12, 10, 14)
@@ -2681,10 +2681,12 @@ $form.add_FormClosing({ Obs-Close })
 
 
 
-# ---------- Afstandsbediening (telefoon/pc van Dennis) via ntfy.sh ----------
+# ---------- Afstandsbediening (telefoon/pc van Dennis) via het doorgeefluik ----------
 # Opdrachten komen binnen op een privé-kanaal en worden alleen uitgevoerd als ze
 # zijn ondertekend met de afstandsbedieningscode (HMAC), dus niemand anders kan ze sturen.
 $RemoteTopic = 'tcgplug-sp-ymaj3jj7ahdh8mqrusz3'
+# Sinds dec 2026 via ons eigen doorgeefluik op Cloudflare (ntfy.sh blokkeerde de telefoon en remde af)
+$RemoteRelay = 'https://tcgplug-afstand.thetcgplug.workers.dev'
 Add-Type -AssemblyName System.Net.Http
 $script:Http = New-Object System.Net.Http.HttpClient
 $script:Http.Timeout = [TimeSpan]::FromSeconds(20)
@@ -2721,7 +2723,7 @@ function Send-RemoteStatus([string]$note = '') {
             single = [bool]$script:Config.SingleMode
         }
         $body = New-Object System.Net.Http.StringContent((ConvertTo-Json $st -Compress), [Text.Encoding]::UTF8, 'text/plain')
-        [void]$script:Http.PostAsync("https://ntfy.sh/$RemoteTopic-status", $body)
+        [void]$script:Http.PostAsync("$RemoteRelay/s", $body)
         $script:RemoteLastStatus = Get-Date
     } catch { Write-Log "Status versturen mislukt: $_" }
 }
@@ -2784,7 +2786,7 @@ $remoteTimer.add_Tick({
             $script:RemoteNextPoll = (Get-Date).AddSeconds($(if ((Get-Date) -lt $script:RemoteFastUntil) { 3 } else { 15 }))
         }
         if ((Get-Date) -ge $script:RemoteNextPoll) {
-            $script:RemoteTask = $script:Http.GetStringAsync("https://ntfy.sh/$RemoteTopic/json?poll=1&since=$($script:RemoteSince)")
+            $script:RemoteTask = $script:Http.GetStringAsync("$RemoteRelay/c/json?poll=1&since=$($script:RemoteSince)")
         }
         if ($script:RemotePendingUpdate -and -not $script:FlashActive -and $script:UpdateAvailable) { $script:RemotePendingUpdate = $false; Invoke-RemoteCommand 'update' }
         if (((Get-Date) - $script:RemoteLastStatus).TotalMinutes -ge 10) { Send-RemoteStatus 'Online' }
